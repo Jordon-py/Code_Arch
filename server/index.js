@@ -3,7 +3,7 @@ require("dotenv").config(); // Loads .env variables
 
 const express = require("express");
 const cors = require("cors");
-const mongoose = require("mongoose");
+const { connectToDatabase } = require("../frontend/api/_lib/db.cjs");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -19,26 +19,8 @@ app.use(express.json()); // Parse JSON payloads
 // -------------------2. Connect to MongoDB with Mongoose
 // ---------------------------------------------------------------------->
 
-// 🧠 Connect to MongoDB without deprecated options (v4+ driver)
-// What: Connects to MongoDB using Mongoose
-// Why: Deprecated options like useNewUrlParser/useUnifiedTopology are no longer needed in v4+
-// How: Use only the MongoDB URI and handle errors for authentication issues
-
-const MONGO_URI = process.env.MONGO_URI; // Make sure this is set correctly in your .env
-
-mongoose
-  .connect(MONGO_URI)
-  .then(() => {
-    console.log("✅ MongoDB connected");
-  })
-  .catch((err) => {
-    // Log error and explain possible causes
-    console.error("❌ MongoDB connection error:", err);
-    console.error(
-      "🔎 Check your MONGO_URI, username, password, and database permissions."
-    );
-    process.exit(1); // Exit to avoid running app without DB
-  });
+// The Express server is a local runtime adapter over the same canonical
+// database connection used by the deployed Vercel API.
 
 //  ------------------------------------------------------------------------------------->
 // ------------------------------------------------------>
@@ -56,6 +38,21 @@ app.get("/", (req, res) => res.send("🚀 Code Archive API is running!"));
 // --------------------->
 // 5. Start the server
 
-app.listen(PORT, () => {
-  console.log(`🚀 Backend server running at http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    await connectToDatabase();
+    console.log("✅ MongoDB connected");
+
+    app.listen(PORT, () => {
+      console.log(`🚀 Backend server running at http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("❌ MongoDB connection error:", err);
+    console.error(
+      "🔎 Check your MONGO_URI, username, password, and database permissions."
+    );
+    process.exit(1);
+  }
+}
+
+startServer();

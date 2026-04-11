@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+const mongoose = require("mongoose");
 
 const { Schema } = mongoose;
 
@@ -39,5 +39,7 @@ const SnippetSchema = new Schema(
   { timestamps: true }
 );
 
-export const Snippet =
+const Snippet =
   mongoose.models.Snippet || mongoose.model("Snippet", SnippetSchema);
+
+module.exports = { Snippet };

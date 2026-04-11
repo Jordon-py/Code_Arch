@@ -1,13 +1,13 @@
-import mongoose from "mongoose";
+const mongoose = require("mongoose");
 
-const globalMongoose = globalThis.__codeArchMongoose ?? {
+const globalMongoose = global.__codeArchMongoose ?? {
   connection: null,
   promise: null,
 };
 
-globalThis.__codeArchMongoose = globalMongoose;
+global.__codeArchMongoose = globalMongoose;
 
-export async function connectToDatabase() {
+async function connectToDatabase() {
   const mongoUri = process.env.MONGO_URI;
 
   if (!mongoUri) {
@@ -29,3 +29,5 @@ export async function connectToDatabase() {
   globalMongoose.connection = await globalMongoose.promise;
   return globalMongoose.connection;
 }
+
+module.exports = { connectToDatabase };
