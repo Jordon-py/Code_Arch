@@ -15,7 +15,6 @@ import normalizeTags from "../../utils/normalizeTags.js";
 import styles from "./SnippetForm.module.css";
 
 export default function SnippetForm({ onSave }) {
-  // --- Form state ---
   const [fields, setFields] = useState({
     title: "",
     description: "",
@@ -26,9 +25,8 @@ export default function SnippetForm({ onSave }) {
   });
   const [errors, setErrors] = useState({});
   const [tagInput, setTagInput] = useState("");
-  const [submitting, setSubmitting] = useState(false); // For animation/future UX
+  const [submitting, setSubmitting] = useState(false);
 
-  // --- Validation ---
   const validate = (fields) => {
     const errors = {};
     if (!fields.title.trim()) errors.title = "Title is required.";
@@ -40,7 +38,6 @@ export default function SnippetForm({ onSave }) {
     return errors;
   };
 
-  // --- Handlers ---
   function handleChange(e) {
     const { name, value } = e.target;
     setFields((prev) => {
@@ -90,10 +87,8 @@ export default function SnippetForm({ onSave }) {
       tags: normalizeTags(fields.tags),
     };
 
-    // Pass in a callback for when animation completes, if needed
     onSave &&
       onSave(normalizedFields, () => {
-        // Called after "floating" animation finishes, can reset state here if you want
         setFields({
           title: "",
           description: "",
@@ -104,7 +99,6 @@ export default function SnippetForm({ onSave }) {
         });
         setSubmitting(false);
       });
-    // If you want instant reset, just call setFields here too
     setSubmitting(false);
   }
 
@@ -119,11 +113,24 @@ export default function SnippetForm({ onSave }) {
         pointerEvents: submitting ? "none" : "auto",
       }}
     >
-      {/* Title */}
+      <div className={styles.formHeader}>
+        <div>
+          <span className={styles.formEyebrow}>Snippet composer</span>
+          <h2>Capture the snippet with enough context to find it later.</h2>
+        </div>
+        <p>
+          Titles should be short, descriptions should explain intent, and tags
+          should only add retrieval value.
+        </p>
+      </div>
+
       <div className={styles.fieldGroup}>
-        <label htmlFor="title">
-          Title<span className={styles.required}>*</span>
-        </label>
+        <div className={styles.fieldHead}>
+          <label htmlFor="title">
+            Title<span className={styles.required}>*</span>
+          </label>
+          <span className={styles.helperText}>{fields.title.length}/100</span>
+        </div>
         <input
           type="text"
           id="title"
@@ -133,18 +140,26 @@ export default function SnippetForm({ onSave }) {
           className={errors.title ? styles.error : ""}
           maxLength={100}
           autoFocus
+          placeholder="Example: Debounced search input"
           required
         />
+        <span className={styles.fieldHint}>
+          Use a name you would naturally search for later.
+        </span>
         {errors.title && (
           <span className={styles.errorMsg}>{errors.title}</span>
         )}
       </div>
 
-      {/* Description */}
       <div className={styles.fieldGroup}>
-        <label htmlFor="description">
-          Description<span className={styles.required}>*</span>
-        </label>
+        <div className={styles.fieldHead}>
+          <label htmlFor="description">
+            Description<span className={styles.required}>*</span>
+          </label>
+          <span className={styles.helperText}>
+            {fields.description.length}/300
+          </span>
+        </div>
         <textarea
           id="description"
           name="description"
@@ -153,20 +168,24 @@ export default function SnippetForm({ onSave }) {
           rows={3}
           maxLength={300}
           className={errors.description ? styles.error : ""}
+          placeholder="What problem does this snippet solve, and when do you reuse it?"
           required
         />
+        <span className={styles.fieldHint}>
+          Focus on intent, tradeoffs, or the situation where this code helps.
+        </span>
         {errors.description && (
           <span className={styles.errorMsg}>{errors.description}</span>
         )}
       </div>
 
-      {/* Category, Subcategory, Tags */}
-      <div className={styles.flexRow}>
-        {/* Category */}
+      <div className={styles.metaGrid}>
         <div className={styles.fieldGroup}>
-          <label htmlFor="category">
-            Category<span className={styles.required}>*</span>
-          </label>
+          <div className={styles.fieldHead}>
+            <label htmlFor="category">
+              Category<span className={styles.required}>*</span>
+            </label>
+          </div>
           <select
             id="category"
             name="category"
@@ -181,16 +200,20 @@ export default function SnippetForm({ onSave }) {
               </option>
             ))}
           </select>
+          <span className={styles.fieldHint}>
+            High-level grouping keeps the archive readable.
+          </span>
           {errors.category && (
             <span className={styles.errorMsg}>{errors.category}</span>
           )}
         </div>
 
-        {/* Subcategory */}
         <div className={styles.fieldGroup}>
-          <label htmlFor="subcategory">
-            Subcategory<span className={styles.required}>*</span>
-          </label>
+          <div className={styles.fieldHead}>
+            <label htmlFor="subcategory">
+              Subcategory<span className={styles.required}>*</span>
+            </label>
+          </div>
           <select
             id="subcategory"
             name="subcategory"
@@ -207,14 +230,18 @@ export default function SnippetForm({ onSave }) {
                 </option>
               ))}
           </select>
+          <span className={styles.fieldHint}>
+            Add the narrower pattern you would scan for in a long list.
+          </span>
           {errors.subcategory && (
             <span className={styles.errorMsg}>{errors.subcategory}</span>
           )}
         </div>
 
-        {/* Tags */}
         <div className={styles.fieldGroup}>
-          <label htmlFor="tags">Tags</label>
+          <div className={styles.fieldHead}>
+            <label htmlFor="tags">Tags</label>
+          </div>
           <div className={styles.tagsInput}>
             {fields.tags.map((tag) => (
               <span
@@ -260,36 +287,52 @@ export default function SnippetForm({ onSave }) {
               ))}
             </datalist>
           </div>
+          <span className={styles.fieldHint}>
+            Keep tags sparse and specific. Good tags improve retrieval; too many
+            create noise.
+          </span>
         </div>
       </div>
 
-      {/* Code Editor */}
       <div className={styles.fieldGroup}>
-        <label htmlFor="code">
-          Code<span className={styles.required}>*</span>
-        </label>
+        <div className={styles.fieldHead}>
+          <label htmlFor="code">
+            Code<span className={styles.required}>*</span>
+          </label>
+        </div>
         <textarea
           id="code"
           name="code"
           value={fields.code}
           onChange={handleChange}
           rows={7}
-          className={errors.code ? styles.error : styles.codeEditor}
+          className={`${styles.codeEditor} ${errors.code ? styles.error : ""}`.trim()}
           required
           spellCheck={false}
           style={{ fontFamily: "'Fira Mono', 'Consolas', monospace" }}
+          placeholder="Paste the reusable snippet here."
         />
+        <span className={styles.fieldHint}>
+          Paste only the part you want to reuse. Smaller snippets stay easier to
+          scan and copy.
+        </span>
         {errors.code && <span className={styles.errorMsg}>{errors.code}</span>}
       </div>
 
-      <button
-        className={styles.submitBtn}
-        type="submit"
-        disabled={submitting}
-        aria-busy={submitting}
-      >
-        {submitting ? "Saving..." : "Save Snippet"}
-      </button>
+      <div className={styles.actionRow}>
+        <p className={styles.submitHint}>
+          Required fields are marked. Saving adds the snippet to the archive and
+          preserves its structure for filtering later.
+        </p>
+        <button
+          className={styles.submitBtn}
+          type="submit"
+          disabled={submitting}
+          aria-busy={submitting}
+        >
+          {submitting ? "Saving..." : "Save snippet"}
+        </button>
+      </div>
     </form>
   );
 }
