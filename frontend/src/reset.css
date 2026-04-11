@@ -18,13 +18,13 @@ html {
 }
 
 body {
-  font-family: "Space Grotesk", "Sora", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background:
-    radial-gradient(circle at 12% 16%, lch(54% 64 292 / 0.23), transparent 42%),
-    radial-gradient(circle at 82% 10%, lch(64% 54 240 / 0.18), transparent 40%),
-    linear-gradient(165deg, var(--bg-soft), var(--bg));
+    radial-gradient(circle at top left, hsl(191 74% 56% / 0.08), transparent 26%),
+    radial-gradient(circle at 80% 0%, hsl(207 90% 60% / 0.05), transparent 24%),
+    linear-gradient(180deg, var(--bg-soft), var(--bg));
   color: var(--text);
   overflow-x: hidden;
   position: relative;
@@ -34,12 +34,7 @@ body::before {
   content: "";
   position: fixed;
   inset: 0;
-  background:
-    radial-gradient(
-      circle at var(--x) var(--y),
-      lch(70% 80 290 / 0.15),
-      transparent 30%
-    );
+  background: linear-gradient(180deg, transparent, hsl(0 0% 100% / 0.02));
   pointer-events: none;
   z-index: 0;
 }
@@ -49,12 +44,24 @@ body::after {
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(circle at 50% 120%, lch(100% 0 0 / 0.06), transparent 55%),
-    radial-gradient(circle at -10% 0%, lch(40% 32 262 / 0.08), transparent 35%);
+    radial-gradient(circle at 50% 120%, hsl(0 0% 100% / 0.03), transparent 55%),
+    radial-gradient(circle at -10% 0%, hsl(191 74% 56% / 0.04), transparent 32%);
   pointer-events: none;
   z-index: 0;
 }
 
 a {
   color: inherit;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: hsl(191 74% 56% / 0.24);
+  color: var(--text);
 }

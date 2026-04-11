@@ -1,89 +1,81 @@
 .card {
-  --glow-x: 50%;
-  --glow-y: 50%;
   position: relative;
   display: grid;
-  gap: 0.8rem;
-  background: linear-gradient(180deg, lch(18% 10 270), lch(14% 10 270));
+  gap: 0.85rem;
+  background: linear-gradient(180deg, hsl(212 24% 15% / 0.96), hsl(214 23% 13% / 0.94));
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  backdrop-filter: blur(20px);
-  box-shadow:
-    var(--shadow-card),
-    inset 0 1px 0 lch(100% 0 0 / 0.05);
-  padding: 1.4rem;
-  overflow: hidden;
-  transform-style: preserve-3d;
+  box-shadow: var(--shadow-card);
+  padding: 1.1rem;
   outline: none;
-  will-change: transform;
-}
-
-.card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(
-      280px circle at var(--glow-x) var(--glow-y),
-      lch(70% 80 290 / 0.22),
-      transparent 58%
-    );
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 220ms ease;
-}
-
-.card:hover::before,
-.card:focus-visible::before {
-  opacity: 1;
+  min-height: 100%;
 }
 
 .card:focus-visible {
-  border-color: var(--border-strong);
-  box-shadow:
-    0 0 0 1px lch(75% 42 290 / 0.7),
-    var(--shadow-card);
+  border-color: hsl(191 74% 56% / 0.35);
+  box-shadow: var(--focus-ring);
+}
+
+.topRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.metaGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .header {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.7rem;
-  align-items: flex-start;
+  display: grid;
+  gap: 0.35rem;
 }
 
 .title {
-  font-size: clamp(1.1rem, 1.4vw, 1.25rem);
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
   color: var(--text);
   line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .meta {
-  border: 1px solid var(--border);
+  border: 1px solid hsl(191 74% 56% / 0.18);
   border-radius: 999px;
-  color: var(--text-dim);
-  font-size: 0.78rem;
-  padding: 0.18rem 0.58rem;
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  padding: 0.22rem 0.58rem;
   white-space: nowrap;
-  background: lch(20% 10 270 / 0.64);
+  background: hsl(191 74% 56% / 0.08);
+}
+
+.metaSubtle {
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  padding: 0.22rem 0.58rem;
+  border: 1px solid var(--border);
+  background: hsl(212 20% 15% / 0.84);
 }
 
 .description {
   color: var(--text-muted);
-  font-size: 0.93rem;
-  line-height: 1.42;
+  font-size: 0.9rem;
+  line-height: 1.56;
 }
 
 .code {
-  background: lch(10% 5 272 / 0.84);
-  border: 1px solid lch(45% 14 270 / 0.24);
+  background: hsl(215 32% 9% / 0.96);
+  border: 1px solid hsl(215 17% 22% / 0.9);
   border-radius: 12px;
   color: var(--text);
-  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-family: var(--font-mono);
   font-size: 0.9rem;
-  line-height: 1.45;
-  padding: 0.75rem 0.85rem;
-  max-height: 220px;
+  line-height: 1.55;
+  padding: 0.85rem 0.9rem;
+  max-height: 240px;
   overflow: auto;
   white-space: pre-wrap;
 }
@@ -97,16 +89,46 @@
 
 .tag {
   border-radius: 999px;
-  background: lch(70% 40 290 / 0.3);
-  border: 1px solid lch(72% 46 290 / 0.45);
+  background: hsl(213 23% 16% / 0.94);
+  border: 1px solid var(--border);
   color: var(--text);
-  padding: 0.2rem 0.6rem;
+  padding: 0.22rem 0.58rem;
   font-size: 0.76rem;
   letter-spacing: 0.01em;
 }
 
+.copyButton {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: hsl(213 23% 14% / 0.95);
+  color: var(--text);
+  padding: 0.45rem 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.copyButton:hover {
+  transform: translateY(-1px);
+  border-color: hsl(191 74% 56% / 0.28);
+}
+
+.copyButton:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 @media (max-width: 600px) {
   .card {
-    padding: 1.05rem;
+    padding: 1rem;
+  }
+
+  .topRow {
+    flex-direction: column;
+  }
+
+  .copyButton {
+    width: 100%;
   }
 }
