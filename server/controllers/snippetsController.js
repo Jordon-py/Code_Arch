@@ -12,13 +12,31 @@
 //
 // Each function:
 //   - Receives Express req/res
-//   - Interacts with the Snippet model (Mongoose)
+//   - Calls the canonical snippet service in `frontend/api/_lib`
 //   - Sends JSON response (success or error) in a consistent format
 // -----------------------------------------------------------
 
-// controllers/snippetsController.js
+const {
+  createSnippet: createSnippetRecord,
+  deleteSnippet: deleteSnippetRecord,
+  getSnippet: getSnippetRecord,
+  listSnippets: listSnippetRecords,
+  updateSnippet: updateSnippetRecord,
+} = require("../../frontend/api/_lib/snippetService.cjs");
 
-const Snippet = require("../models/Snippet");
+function getControllerError(err, fallbackMessage, defaultStatus = 500) {
+  if (err.message === "Missing MONGO_URI environment variable") {
+    return {
+      status: 500,
+      message: "Database connection failed",
+    };
+  }
+
+  return {
+    status: err.statusCode || defaultStatus,
+    message: err.message || fallbackMessage,
+  };
+}
 
 // --------------------------------------------------
 // GET /api/snippets
@@ -27,10 +45,7 @@ const Snippet = require("../models/Snippet");
 
 exports.getAllSnippets = async (req, res) => {
   try {
-    const snippets = await Snippet
-      .find()
-      .sort({ createdAt: -1 })
-      .lean();
+    const snippets = await listSnippetRecords();
 
     console.log(`Fetched ${snippets.length} snippets`);
 
@@ -42,9 +57,11 @@ exports.getAllSnippets = async (req, res) => {
 
   } catch (err) {
     console.error("Error fetching snippets:", err);
-    res.status(500).json({
+    const publicError = getControllerError(err, "Server error in controller");
+
+    res.status(publicError.status).json({
       success: false,
-      error: "Server error in controller"
+      error: publicError.message
     });
 
   }
@@ -53,15 +70,22 @@ exports.getAllSnippets = async (req, res) => {
 
 exports.createSnippet = async (req, res) => {
   try {
-    const snippet = await Snippet.create(req.body);
+    const snippet = await createSnippetRecord(req.body);
     res.status(201).json({ success: true, data: snippet });
   } catch (err) {
     if (err.name === "ValidationError") {
       return res.status(400).json({ success: false, error: err.message });
     }
-    res
-      .status(500)
-      .json({ success: false, error: "Server error while creating snippet" });
+
+    const publicError = getControllerError(
+      err,
+      "Server error while creating snippet"
+    );
+
+    res.status(publicError.status).json({
+      success: false,
+      error: publicError.message
+    });
   }
 };
 
@@ -69,7 +93,7 @@ exports.createSnippet = async (req, res) => {
 
 exports.getSnippetById = async (req, res) => {
   try {
-    const snippet = await Snippet.findById(req.params.id);
+    const snippet = await getSnippetRecord(req.params.id);
     if (!snippet)
       return res
         .status(404)
@@ -77,37 +101,53 @@ exports.getSnippetById = async (req, res) => {
 
     res.json({ success: true, data: snippet });
   } catch (err) {
-    res.status(400).json({ success: false, error: "Invalid snippet ID" });
+    const publicError = getControllerError(err, "Invalid snippet ID", 400);
+
+    res.status(publicError.status).json({
+      success: false,
+      error: publicError.message
+    });
   }
 };
 
 // ----- PUT /api/snippets/:id -----
 exports.updateSnippet = async (req, res) => {
   try {
-    const snippet = await Snippet.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    const snippet = await updateSnippetRecord(req.params.id, req.body);
     if (!snippet)
       return res
         .status(404)
         .json({ success: false, error: "Snippet not found" });
     res.json({ success: true, data: snippet });
   } catch (err) {
-    res.status(400).json({ success: false, error: err.message });
+    const publicError = getControllerError(
+      err,
+      "Server error while updating snippet",
+      400
+    );
+
+    res.status(publicError.status).json({
+      success: false,
+      error: publicError.message
+    });
   }
 };
 
 // ----- DELETE /api/snippets/:id -----
 exports.deleteSnippet = async (req, res) => {
   try {
-    const snippet = await Snippet.findByIdAndDelete(req.params.id);
+    const snippet = await deleteSnippetRecord(req.params.id);
     if (!snippet)
       return res
         .status(404)
         .json({ success: false, error: "Snippet not found" });
     res.json({ success: true, message: "Snippet deleted." });
   } catch (err) {
-    res.status(400).json({ success: false, error: "Invalid snippet ID" });
+    const publicError = getControllerError(err, "Invalid snippet ID", 400);
+
+    res.status(publicError.status).json({
+      success: false,
+      error: publicError.message
+    });
   }
 };

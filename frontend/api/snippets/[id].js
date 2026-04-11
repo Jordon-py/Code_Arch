@@ -1,35 +1,31 @@
-import mongoose from "mongoose";
+import snippetService from "../_lib/snippetService.cjs";
 
-import { connectToDatabase } from "../_lib/db.js";
-import { Snippet } from "../_lib/snippetModel.js";
+const { deleteSnippet, getSnippet, updateSnippet } = snippetService;
 
 function sendJson(res, statusCode, payload) {
   res.status(statusCode).json(payload);
 }
 
+function getPublicError(error, fallbackMessage) {
+  if (error.message === "Missing MONGO_URI environment variable") {
+    return {
+      statusCode: 500,
+      message: "Database connection failed",
+    };
+  }
+
+  return {
+    statusCode: error.statusCode || 500,
+    message: error.message || fallbackMessage,
+  };
+}
+
 export default async function handler(req, res) {
   const { id } = req.query;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return sendJson(res, 400, {
-      success: false,
-      error: "Invalid snippet ID",
-    });
-  }
-
-  try {
-    await connectToDatabase();
-  } catch (error) {
-    console.error("Database connection failed:", error);
-    return sendJson(res, 500, {
-      success: false,
-      error: "Database connection failed",
-    });
-  }
-
   if (req.method === "GET") {
     try {
-      const snippet = await Snippet.findById(id).lean();
+      const snippet = await getSnippet(id);
 
       if (!snippet) {
         return sendJson(res, 404, {
@@ -41,19 +37,21 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { success: true, data: snippet });
     } catch (error) {
       console.error("Error fetching snippet:", error);
-      return sendJson(res, 500, {
+      const publicError = getPublicError(
+        error,
+        "Server error while fetching snippet"
+      );
+
+      return sendJson(res, publicError.statusCode, {
         success: false,
-        error: "Server error while fetching snippet",
+        error: publicError.message,
       });
     }
   }
 
   if (req.method === "PUT") {
     try {
-      const snippet = await Snippet.findByIdAndUpdate(id, req.body, {
-        new: true,
-        runValidators: true,
-      }).lean();
+      const snippet = await updateSnippet(id, req.body);
 
       if (!snippet) {
         return sendJson(res, 404, {
@@ -65,16 +63,21 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { success: true, data: snippet });
     } catch (error) {
       console.error("Error updating snippet:", error);
-      return sendJson(res, 400, {
+      const publicError = getPublicError(
+        error,
+        "Server error while updating snippet"
+      );
+
+      return sendJson(res, publicError.statusCode, {
         success: false,
-        error: error.message,
+        error: publicError.message,
       });
     }
   }
 
   if (req.method === "DELETE") {
     try {
-      const snippet = await Snippet.findByIdAndDelete(id).lean();
+      const snippet = await deleteSnippet(id);
 
       if (!snippet) {
         return sendJson(res, 404, {
@@ -89,9 +92,14 @@ export default async function handler(req, res) {
       });
     } catch (error) {
       console.error("Error deleting snippet:", error);
-      return sendJson(res, 500, {
+      const publicError = getPublicError(
+        error,
+        "Server error while deleting snippet"
+      );
+
+      return sendJson(res, publicError.statusCode, {
         success: false,
-        error: "Server error while deleting snippet",
+        error: publicError.message,
       });
     }
   }

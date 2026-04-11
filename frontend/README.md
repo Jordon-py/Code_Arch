@@ -1,12 +1,21 @@
-# React + Vite
+# Code_Arch
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Code_Arch is a premium snippet-archive workspace with a React/Vite frontend and a shared snippets backend.
 
-Currently, two official plugins are available:
+## Architecture
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- `frontend/api/_lib/*.cjs` is the canonical backend path for snippet persistence, schema, and database connectivity.
+- `frontend/api/snippets/*` is the deployed Vercel API surface.
+- `server/` is now a local Express adapter that reuses the same canonical backend modules instead of maintaining duplicate CRUD logic.
+- `frontend/src/services/snippetApi.js` targets `/api/snippets` by default, and local Vite dev proxies `/api` to the Express adapter on port `5000`.
 
-## Expanding the ESLint configuration
+## Local development
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. Start the local API from `server/` with a valid `MONGO_URI`.
+2. Start the frontend from `frontend/` with `npm run dev`.
+3. The frontend will talk to the local Express adapter through the Vite `/api` proxy, while production uses the same route via Vercel functions.
+
+## Validation
+
+- `npm run build` in `frontend`
+- import/require smoke checks for `frontend/api/snippets/*` and `frontend/api/_lib/snippetService.cjs`
