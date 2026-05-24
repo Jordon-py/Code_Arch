@@ -333,6 +333,7 @@
 ### Remaining issues
 - The GitHub target was inferred from matching repo metadata because this local folder is not connected to a remote.
 - The production frontend can render without a backend URL, but AI analysis actions need `VITE_API_BASE_URL` configured to a reachable backend.
+- Vercel Authentication is enabled on the project, so browser checks need a Vercel login or generated share URL.
 
 ### Recommended next step
 - Connect this local project to the chosen GitHub repo after release so future pushes do not require a temporary publish clone.
