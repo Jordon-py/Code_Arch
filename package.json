@@ -1,22 +1,14 @@
 {
-  "name": "code-arch-root",
+  "name": "code-archive-workspace",
   "private": true,
+  "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "dev:frontend": "npm run dev --prefix frontend",
-    "dev:server": "npm run dev --prefix server",
-    "dev": "npm run dev:frontend",
-    "build:frontend": "npm run build --prefix frontend",
-    "build": "npm run build:frontend",
-    "start:server": "npm run start --prefix server",
-    "lint:frontend": "npm run lint --prefix frontend",
-    "install:all": "npm install && npm install --prefix frontend && npm install --prefix server"
-  },
-  "dependencies": {
-    "@react-three/fiber": "^9.5.0",
-    "@types/three": "^0.183.1",
-    "framer-motion": "^12.35.0",
-    "motion": "^12.35.0",
-    "three": "^0.183.2",
-    "vite": "^7.3.1"
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "lint": "npm --prefix frontend run lint",
+    "preview": "npm --prefix frontend run preview",
+    "backend:dev": "uvicorn backend.main:app --reload",
+    "backend:check": "python -m compileall backend"
   }
 }

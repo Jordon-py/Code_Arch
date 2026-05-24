@@ -1,21 +1,73 @@
-# Code_Arch
+# React + TypeScript + Vite
 
-Code_Arch is a premium snippet-archive workspace with a React/Vite frontend and a shared snippets backend.
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-## Architecture
+Currently, two official plugins are available:
 
-- `frontend/api/_lib/*.cjs` is the canonical backend path for snippet persistence, schema, and database connectivity.
-- `frontend/api/snippets/*` is the deployed Vercel API surface.
-- `server/` is now a local Express adapter that reuses the same canonical backend modules instead of maintaining duplicate CRUD logic.
-- `frontend/src/services/snippetApi.js` targets `/api/snippets` by default, and local Vite dev proxies `/api` to the Express adapter on port `5000`.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## Local development
+## React Compiler
 
-1. Start the local API from `server/` with a valid `MONGO_URI`.
-2. Start the frontend from `frontend/` with `npm run dev`.
-3. The frontend will talk to the local Express adapter through the Vite `/api` proxy, while production uses the same route via Vercel functions.
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-## Validation
+## Expanding the ESLint configuration
 
-- `npm run build` in `frontend`
-- import/require smoke checks for `frontend/api/snippets/*` and `frontend/api/_lib/snippetService.cjs`
+If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+
+```js
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+
+      // Remove tseslint.configs.recommended and replace with this
+      tseslint.configs.recommendedTypeChecked,
+      // Alternatively, use this for stricter rules
+      tseslint.configs.strictTypeChecked,
+      // Optionally, add this for stylistic rules
+      tseslint.configs.stylisticTypeChecked,
+
+      // Other configs...
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+```
+
+You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+
+```js
+// eslint.config.js
+import reactX from 'eslint-plugin-react-x'
+import reactDom from 'eslint-plugin-react-dom'
+
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [
+      // Other configs...
+      // Enable lint rules for React
+      reactX.configs['recommended-typescript'],
+      // Enable lint rules for React DOM
+      reactDom.configs.recommended,
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.node.json', './tsconfig.app.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+      // other options...
+    },
+  },
+])
+```
