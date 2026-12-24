@@ -15,9 +15,14 @@ Set `VITE_API_BASE_URL` when the API is hosted elsewhere.
 - Press `Ctrl/⌘ K` to open quick actions and search saved snippets.
 - Press `/` outside an input to focus archive search. Search includes code,
   title, language, description, and tags.
+- Press `Ctrl/⌘ Shift C` from the editor to copy the full snippet.
 - Snippets save automatically after a short pause. An unsaved draft is also
   kept in browser storage and restored after a reload.
 - Focus mode hides the archive sidebar and remembers the preference locally.
+- Cycle the Midnight, Aurora, and Ember palettes from the workspace toolbar.
+- Open **Snippet context** to edit searchable description and tag metadata.
+- Use the editor's code map to jump to a line, and its `−` / `+` controls to
+  adjust and remember editor text size.
 - The archive map groups snippets by language; select any node to open it.
 - The editor retains the explicit save shortcut `Ctrl/⌘ S`.
 

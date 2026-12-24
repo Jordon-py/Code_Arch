@@ -17,7 +17,7 @@ const app = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', 
 let snippets = [{
   id: 1,
   title: 'Retry helper',
-  code: 'async function retrylogic() { return "ready"; }',
+  code: 'async function retrylogic() {\n  return "ready";\n}',
   language: 'javascript',
   description: 'Network resilience example',
   tags: 'network, retry',
@@ -44,6 +44,7 @@ async function main() {
     await waitForApp();
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appUrl });
     const page = await context.newPage();
 
     await page.route(`${apiUrl}/**`, async (route) => {
@@ -85,6 +86,34 @@ async function main() {
     await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
     const title = page.getByLabel('Snippet Title');
     await title.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'midnight');
+
+    // Theme choices update the LCH palette and survive later reloads.
+    await page.getByRole('button', { name: /Change color theme/ }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'aurora');
+
+    // The mini-map offers direct keyboard-accessible navigation into code.
+    await page.getByRole('button', { name: 'Jump to line 2' }).click();
+    assert.equal(await page.getByLabel('Code Editor').evaluate((element) => document.activeElement === element), true);
+
+    // Snippet context fields are directly editable and persisted with the snippet.
+    await page.locator('.snippet-context summary').click();
+    await page.getByLabel('Snippet description').fill('A resilient retry pattern');
+    await page.getByLabel('Snippet tags').fill('network, retry');
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(snippets[0].description, 'A resilient retry pattern');
+    assert.equal(snippets[0].tags, 'network, retry');
+
+    // Editor text size is adjustable and saved as a local workspace preference.
+    await page.getByRole('button', { name: 'Increase editor text size' }).click();
+    assert.equal(await page.locator('.editor-scale-controls').innerText(), '110%');
+    assert.equal(await page.evaluate(() => localStorage.getItem('code-archive.editor-scale.v1')), '1.1');
+
+    // Copy works from a shortcut and gives accessible confirmation.
+    await page.getByLabel('Code Editor').focus();
+    await page.keyboard.press('Control+Shift+C');
+    await page.getByRole('status').filter({ hasText: 'Copied to clipboard' }).waitFor();
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /retrylogic/);
 
     // The slash shortcut focuses archive search from outside editable controls.
     await page.locator('.workspace-context').click();
@@ -134,6 +163,8 @@ async function main() {
     await page.waitForFunction(() => localStorage.getItem('code-archive.unsaved-snippets.v1') !== null);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByLabel('Code Editor').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'aurora');
+    assert.equal(await page.locator('.editor-scale-controls').innerText(), '110%');
     assert.equal(await page.getByLabel('Code Editor').inputValue(), 'function recoverMe() { return true; }');
     await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
 
@@ -196,7 +227,7 @@ async function main() {
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-mobile.png'), fullPage: true });
     }
 
-    console.log('Passed: command navigation, full-text search, autosave, draft recovery, focus persistence, recovery states, LCH/mobile layout, and archive map.');
+    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, contextual metadata, copy shortcut, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
     await context.close();
   } finally {
     if (browser) await browser.close();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Archive, Code, Eye, Focus, PanelLeft, Sparkles } from 'lucide-react';
+import { Archive, Code, Eye, Focus, Palette, PanelLeft, Sparkles } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
@@ -14,6 +14,9 @@ import { matchesSnippet } from './utils/snippetSearch';
 const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
 const FOCUS_MODE_KEY = 'code-archive.focus-mode.v1';
+const THEME_STORAGE_KEY = 'code-archive.theme.v1';
+const themes = ['midnight', 'aurora', 'ember'] as const;
+type WorkspaceTheme = (typeof themes)[number];
 
 export interface Snippet {
   id?: number;
@@ -142,6 +145,16 @@ function readFocusMode(): boolean {
   }
 }
 
+function readWorkspaceTheme(): WorkspaceTheme {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return themes.find((theme) => theme === saved) ?? 'midnight';
+  } catch (error) {
+    console.error('Unable to read the saved color theme', error);
+    return 'midnight';
+  }
+}
+
 function App() {
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [recoveredSnippet] = useState(readRecoveredSnippet);
@@ -155,6 +168,7 @@ function App() {
   const [saveFailure, setSaveFailure] = useState<Snippet | null>(null);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(readFocusMode);
+  const [theme, setTheme] = useState<WorkspaceTheme>(readWorkspaceTheme);
   const saveVersion = useRef(0);
 
   const fetchSnippets = useCallback(async () => {
@@ -229,6 +243,15 @@ function App() {
       console.error('Unable to save the workspace preference', error);
     }
   }, [focusMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (error) {
+      console.error('Unable to save the selected color theme', error);
+    }
+  }, [theme]);
 
   useEffect(() => {
     const handleGlobalShortcut = (event: KeyboardEvent) => {
@@ -332,9 +355,13 @@ function App() {
 
   const filteredSnippets = snippets.filter((snippet) => matchesSnippet(snippet, searchQuery));
   const toggleFocusMode = () => setFocusMode((current) => !current);
+  const cycleTheme = () => setTheme((current) => {
+    const currentIndex = themes.indexOf(current);
+    return themes[(currentIndex + 1) % themes.length];
+  });
 
   return (
-    <div className={`app-container${focusMode ? ' focus-mode' : ''}`}>
+    <div className={`app-container${focusMode ? ' focus-mode' : ''}`} data-theme={theme}>
       {!focusMode && (
         <Sidebar
           snippets={snippets}
@@ -386,6 +413,15 @@ function App() {
               </button>
               <button type="button" className="workspace-action" onClick={() => setIsPaletteOpen(true)}>
                 <Sparkles size={15} /> Commands <kbd>⌘ K</kbd>
+              </button>
+              <button
+                type="button"
+                className="workspace-action theme-action"
+                onClick={cycleTheme}
+                aria-label={`Change color theme. Current theme: ${theme}`}
+                title={`Color theme: ${theme}`}
+              >
+                <Palette size={15} /> <span>{theme}</span>
               </button>
               {!focusMode && (
                 <button type="button" className="workspace-action" onClick={toggleFocusMode}>

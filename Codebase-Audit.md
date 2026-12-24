@@ -35,6 +35,11 @@ recovery, full-content search, contextual loading/empty/error guidance, and
 persistent focus mode. The two visual improvements are the LCH-centered
 responsive design system and the interactive language-cluster archive map.
 
+The follow-up refinement adds three frontend treatments: selectable Midnight,
+Aurora, and Ember palettes; a clickable code minimap; and an editable snippet
+context inspector. It also adds a remembered editor text-size control and
+`Ctrl/⌘ Shift C` copy shortcut with accessible feedback.
+
 `frontend/qa-regression.mjs` exercises those behaviors in Chromium using a
 mocked API, including desktop/mobile viewport checks and reduced-motion
 preferences. Run it with `npm --prefix frontend run qa:regression`. Build and

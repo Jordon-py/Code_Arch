@@ -44,6 +44,8 @@ definitions are checked into this repository.
   Archive Intelligence review.
 - `components/CommandPalette.tsx`: keyboard-first actions and snippet search.
 - `components/ArchiveMap.tsx`: interactive, language-grouped archive browsing.
+- `components/SnippetEditor.tsx`: editor minimap, context metadata, font scaling,
+  clipboard shortcut, and Archive Intelligence review.
 - `components/LazySnippetRunner3D.tsx` and `SnippetRunner3D.tsx`: optional
   lazy-loaded 3D visualizer.
 
@@ -61,3 +63,5 @@ definitions are checked into this repository.
 - Search is client-side over title, code, language, description, and tags.
 - AI review is an explicit user action and normal snippet saving remains
   available when the AI service is offline.
+- The Midnight/Aurora/Ember workspace palette and editor text size preference
+  persist locally; the editor's code map provides direct line navigation.
