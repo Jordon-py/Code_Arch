@@ -6,6 +6,8 @@ CodeArch is a Vite/React/TypeScript frontend backed by FastAPI, SQLModel, and
 SQLite. Repository notes that describe Express, MongoDB, or `/server/routes`
 do not match the current source tree. Deployment metadata also needs follow-up:
 the `Procfile` invokes `npm start`, but the root package has no `start` script.
+Repository-level CodeQL and Netlify checks run externally; no workflow
+definitions are checked into this repository.
 
 ## Learning opportunities identified
 
@@ -26,7 +28,6 @@ the `Procfile` invokes `npm start`, but the root package has no `start` script.
 
 ## Next learning objectives
 
-- Add CI for build, lint, browser regression, and backend checks.
 - Define and verify the production FastAPI deployment and frontend API URL.
 - Measure whether the deferred 3D experience can be further split or reduced.
 - Triage the current npm install report (24 dependency advisories, including

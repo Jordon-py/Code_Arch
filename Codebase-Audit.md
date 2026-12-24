@@ -13,7 +13,8 @@
   `frontend/src/api/archiveIntelligence.ts`.
 - **Deployment:** `vercel.json` builds and serves the frontend. The root
   `Procfile` invokes `npm start`, but the root package does not define a
-  `start` script. No CI workflow or backend deployment definition is present.
+  `start` script. No workflow definitions are checked into this source tree;
+  repository-level CodeQL and Netlify checks are configured externally.
 
 ## Baseline weaknesses and changes
 
@@ -47,8 +48,7 @@ lint commands are `npm run build` and `npm run lint` at the repository root.
   repository. Confirm the deployment topology before setting the production
   URL; do not point it at a development/local service.
 - The `Procfile` startup command currently has no matching root `start` script.
-- There is no configured GitHub Actions workflow, so CI status is not available
-  from this checkout.
+- Backend production hosting and API URL configuration are not defined here.
 - The repository build's npm install reported 24 advisories in the existing
   dependency tree (1 low, 12 moderate, 9 high, 2 critical). This feature branch
   adds no dependencies; triage and remediation should be a separate change.
