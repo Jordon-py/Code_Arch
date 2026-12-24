@@ -40,6 +40,10 @@ Aurora, and Ember palettes; a clickable code minimap; and an editable snippet
 context inspector. It also adds a remembered editor text-size control and
 `Ctrl/⌘ Shift C` copy shortcut with accessible feedback.
 
+The latest layout pass makes Midnight a near-black liquid-glass workspace,
+using translucent layered surfaces, specular edge highlights, restrained
+background lighting, and reduced blur on mobile to balance depth and clarity.
+
 `frontend/qa-regression.mjs` exercises those behaviors in Chromium using a
 mocked API, including desktop/mobile viewport checks and reduced-motion
 preferences. Run it with `npm --prefix frontend run qa:regression`. Build and

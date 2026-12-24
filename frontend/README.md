@@ -19,7 +19,7 @@ Set `VITE_API_BASE_URL` when the API is hosted elsewhere.
 - Snippets save automatically after a short pause. An unsaved draft is also
   kept in browser storage and restored after a reload.
 - Focus mode hides the archive sidebar and remembers the preference locally.
-- Cycle the Midnight, Aurora, and Ember palettes from the workspace toolbar.
+- Cycle the Midnight (black liquid glass), Aurora, and Ember palettes from the workspace toolbar.
 - Open **Snippet context** to edit searchable description and tag metadata.
 - Use the editor's code map to jump to a line, and its `−` / `+` controls to
   adjust and remember editor text size.

@@ -87,6 +87,21 @@ async function main() {
     const title = page.getByLabel('Snippet Title');
     await title.waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'midnight');
+    assert.match(
+      await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim()),
+      /^lch\(4%/,
+    );
+    assert.match(
+      await page.locator('.sidebar').evaluate((element) => getComputedStyle(element).backdropFilter),
+      /blur\(/,
+    );
+    assert.ok(
+      Number.parseFloat(await page.locator('.sidebar').evaluate((element) => getComputedStyle(element).borderRadius)) >= 20,
+    );
+    if (screenshotDir) {
+      await mkdir(screenshotDir, { recursive: true });
+      await page.screenshot({ path: path.join(screenshotDir, 'codearch-black-glass.png'), fullPage: true });
+    }
 
     // Theme choices update the LCH palette and survive later reloads.
     await page.getByRole('button', { name: /Change color theme/ }).click();
@@ -227,7 +242,7 @@ async function main() {
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-mobile.png'), fullPage: true });
     }
 
-    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, contextual metadata, copy shortcut, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
+    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, black glass material, contextual metadata, copy shortcut, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
     await context.close();
   } finally {
     if (browser) await browser.close();

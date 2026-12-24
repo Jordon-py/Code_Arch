@@ -544,7 +544,11 @@ export function SnippetEditor({
         >
           {snippet.code || ' '}
         </SyntaxHighlighter>
-        <nav className="code-minimap" aria-label="Code map">
+        <nav
+          className="code-minimap"
+          aria-label="Code map"
+          style={{ height: `${Math.max(28, Math.min(editorMetrics.lineCount * 6, 480))}px` }}
+        >
           {minimapSegments.map((segment) => {
             const lineLabel = segment.startLine === segment.endLine
               ? `line ${segment.startLine}`

@@ -65,3 +65,5 @@ definitions are checked into this repository.
   available when the AI service is offline.
 - The Midnight/Aurora/Ember workspace palette and editor text size preference
   persist locally; the editor's code map provides direct line navigation.
+- Midnight now uses the near-black liquid-glass surface system, with layered
+  transparency and specular edges that retain contrast on mobile.
