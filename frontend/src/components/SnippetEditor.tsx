@@ -149,7 +149,9 @@ export function SnippetEditor({
     if (nextTarget?.closest('.ai-review-panel') || nextTarget?.closest('.intelligence-btn')) {
       return;
     }
-    handleSave();
+    if (saveStatus === 'dirty' && (snippet.title.trim() || snippet.code.trim())) {
+      handleSave();
+    }
   };
 
   const copyToClipboard = () => {

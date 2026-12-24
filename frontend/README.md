@@ -1,73 +1,35 @@
-# React + TypeScript + Vite
+# CodeArch
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+CodeArch is a React, TypeScript, and Vite workspace for saving, reviewing, and
+reusing code snippets. The frontend talks to the FastAPI service in `../backend`.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the repository root, install the frontend dependencies with
+`npm --prefix frontend ci`, then run `npm run dev`. Start the API separately
+with `npm run backend:dev`; it listens on `http://127.0.0.1:8000` by default.
+Set `VITE_API_BASE_URL` when the API is hosted elsewhere.
 
-## React Compiler
+## Workspace shortcuts and features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Press `Ctrl/⌘ K` to open quick actions and search saved snippets.
+- Press `/` outside an input to focus archive search. Search includes code,
+  title, language, description, and tags.
+- Snippets save automatically after a short pause. An unsaved draft is also
+  kept in browser storage and restored after a reload.
+- Focus mode hides the archive sidebar and remembers the preference locally.
+- The archive map groups snippets by language; select any node to open it.
+- The editor retains the explicit save shortcut `Ctrl/⌘ S`.
 
-## Expanding the ESLint configuration
+## Verification
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Run `npm run build` and `npm run lint` from the repository root. The browser
+regression suite uses the existing Playwright dependency:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm --prefix frontend run qa:regression
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Install the matching Playwright browser once with
+`npx --prefix frontend playwright install chromium` if it is not already
+available on the machine.

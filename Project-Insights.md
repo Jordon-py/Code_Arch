@@ -1,59 +1,62 @@
-# Project Insights
+# Project insights
 
-<!-- ...existing content... -->
+## Codebase audit summary
 
-## 🧪 Codebase Audit Summary
+CodeArch is a Vite/React/TypeScript frontend backed by FastAPI, SQLModel, and
+SQLite. Repository notes that describe Express, MongoDB, or `/server/routes`
+do not match the current source tree. Deployment metadata also needs follow-up:
+the `Procfile` invokes `npm start`, but the root package has no `start` script.
 
-- 8 files flagged: 6 empty/trivial, 2 unused modules
+## Learning opportunities identified
 
-## 🧠 Learning Opportunities Identified
+- Keep architecture docs tied to the checked-in source and deployment files.
+- Treat browser storage as a recovery layer, while keeping SQLite/API as the
+  durable source of truth.
+- Use shared query matching so search behavior stays consistent across
+  navigation, command actions, and visual workspaces.
 
-- Placeholder files left in repo → Review file hygiene and commit discipline
-- Unused components/modules → Practice import tracing and dead code removal
-- Boilerplate service/controller/model files → Learn when to scaffold vs. when to implement
+## Cognitive missteps (root causes)
 
-## 💡 Cognitive Missteps (Root Causes)
+- Earlier audit records contained template paths and technology assumptions
+  instead of tracing actual imports and API/database configuration.
+- Search and save feedback were distributed across components without a
+  unified recovery path.
+- The previous frontend README still described the starter template rather
+  than CodeArch's workflows.
 
-- 🗃️ Leaving empty or stub files in main branches
-- 💤 Not removing unused modules/components
-- ⚙️ Not implementing planned abstractions (e.g., API services, models)
+## Next learning objectives
 
-## 🎯 Next Learning Objectives
+- Add CI for build, lint, browser regression, and backend checks.
+- Define and verify the production FastAPI deployment and frontend API URL.
+- Measure whether the deferred 3D experience can be further split or reduced.
+- Triage the current npm install report (24 dependency advisories, including
+  two critical); no package versions were changed for this feature.
 
-- Study: File and component lifecycle management in React/Node projects
-- Practice: Tracing imports/exports to identify dead code
-- Review: When to scaffold vs. when to implement (see [React File Structure Best Practices](https://react.dev/learn/project-structure))
-- Bonus: Abstracting shared logic (e.g., validation, animation) into utilities or hooks
+## Current project record
 
----
+### Frontend components
 
-## 🆕 Enhancement Insights
+- `App.tsx`: archive loading, editor lifecycle, autosave/recovery, workspace
+  state, keyboard shortcuts, and command palette actions.
+- `components/Sidebar.tsx`: search, saved snippets, and empty-draft cleanup.
+- `components/SnippetEditor.tsx`: code editing, save feedback, copy, and
+  Archive Intelligence review.
+- `components/CommandPalette.tsx`: keyboard-first actions and snippet search.
+- `components/ArchiveMap.tsx`: interactive, language-grouped archive browsing.
+- `components/LazySnippetRunner3D.tsx` and `SnippetRunner3D.tsx`: optional
+  lazy-loaded 3D visualizer.
 
-- **Tag Structure:** All tags are now normalized as `{ label, color }` objects across frontend and backend for consistency and future extensibility.
-- **LCH Color Usage:** All CSS color values have been converted to LCH for improved accessibility and modern design compliance.
-- **Backend Error Handling:** All backend controllers now return a consistent `{ success, data, error }` response format for easier frontend integration and debugging.
-- **Educational Comments:** All major files and logic blocks now include concise comments explaining what, why, and how, supporting onboarding and maintainability.
+### Backend routes and persistence
 
----
+- `GET /`, `GET /snippets/`, `GET /snippets/{snippet_id}`
+- `POST /snippets/`, `PUT /snippets/{snippet_id}`,
+  `DELETE /snippets/{snippet_id}`
+- `POST /ai/analyze-snippet`
+- SQLite snippet table through SQLModel. MongoDB is not used.
 
-## 📈 Project Insights (Live Record)
+### Interaction patterns
 
-## Frontend Components Created (`/frontend/src`)
-
-- _Frontend components are implemented. See Codebase-Audit.md for details on each component's logic and usage._
-
-## Backend Routes Configured (`/server/routes`)
-
-- _Backend routes are implemented. See Codebase-Audit.md for route handlers, middleware, and controller logic._
-
-## MongoDB Model References (`/server/models`)
-
-- _MongoDB models are present and referenced in backend logic._
-
-## Usage Patterns & Statistics
-
-- _Backend and DB interactions are present. See Codebase-Audit.md for usage patterns and statistics._
-
----
-
-_Christopher, this live record now accurately reflects that your project contains implemented logic in both frontend and backend. For detailed per-file findings, refer to the latest Codebase-Audit.md._
+- Snippet edits use debounced API saves plus browser-local unsaved recovery.
+- Search is client-side over title, code, language, description, and tags.
+- AI review is an explicit user action and normal snippet saving remains
+  available when the AI service is offline.

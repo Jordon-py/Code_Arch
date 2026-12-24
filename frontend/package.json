@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build --app",
     "lint": "eslint .",
+    "qa:regression": "node qa-regression.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

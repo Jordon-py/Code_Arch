@@ -1,12 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Eye, Code } from 'lucide-react';
+import { Archive, Code, Eye, Focus, PanelLeft, Sparkles } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
+import { ArchiveMap } from './components/ArchiveMap';
+import { CommandPalette } from './components/CommandPalette';
 import { API_URL } from './api/config';
 import { analyzeSnippet } from './api/archiveIntelligence';
 import type { ArchiveIntelligenceResult } from './api/archiveIntelligence';
+import { matchesSnippet } from './utils/snippetSearch';
+
+const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
+const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
+const FOCUS_MODE_KEY = 'code-archive.focus-mode.v1';
 
 export interface Snippet {
   id?: number;
@@ -27,79 +34,242 @@ const getPreferredSnippet = (snippetList: Snippet[]) =>
   snippetList[0] ??
   null;
 
+interface RecoveredDraft {
+  snippet: Snippet;
+  savedAt: number;
+}
+
+function isSnippet(value: unknown): value is Snippet {
+  return typeof value === 'object' &&
+    value !== null &&
+    'title' in value && typeof value.title === 'string' &&
+    'code' in value && typeof value.code === 'string' &&
+    'language' in value && typeof value.language === 'string' &&
+    (!('id' in value) || typeof value.id === 'number');
+}
+
+function readRecoveredDrafts(): RecoveredDraft[] {
+  try {
+    const saved = localStorage.getItem(RECOVERY_KEY);
+    if (saved) {
+      const parsed: unknown = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((entry): entry is RecoveredDraft =>
+          typeof entry === 'object' &&
+          entry !== null &&
+          'snippet' in entry &&
+          isSnippet(entry.snippet) &&
+          'savedAt' in entry &&
+          typeof entry.savedAt === 'number',
+        );
+      }
+      localStorage.removeItem(RECOVERY_KEY);
+    }
+
+    const legacy = localStorage.getItem(LEGACY_RECOVERY_KEY);
+    if (!legacy) return [];
+    const parsedLegacy: unknown = JSON.parse(legacy);
+    if (!isSnippet(parsedLegacy)) {
+      localStorage.removeItem(LEGACY_RECOVERY_KEY);
+      return [];
+    }
+    return [{ snippet: parsedLegacy, savedAt: 0 }];
+  } catch (error) {
+    console.error('Unable to recover the local snippet draft', error);
+    return [];
+  }
+}
+
+function recoveryKey(snippet: Snippet): string {
+  return snippet.id ? `snippet-${snippet.id}` : 'new-snippet';
+}
+
+function readRecoveredSnippet(): Snippet | null {
+  return readRecoveredDrafts().sort((first, second) => first.savedAt - second.savedAt).at(-1)?.snippet ?? null;
+}
+
+function readRecoveredSnippetById(id: number): Snippet | null {
+  return readRecoveredDrafts().find((draft) => draft.snippet.id === id)?.snippet ?? null;
+}
+
+function writeRecoveredDraft(snippet: Snippet): void {
+  try {
+    const drafts = readRecoveredDrafts().filter(
+      (draft) => recoveryKey(draft.snippet) !== recoveryKey(snippet),
+    );
+    drafts.push({ snippet, savedAt: Date.now() });
+    localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
+    localStorage.removeItem(LEGACY_RECOVERY_KEY);
+  } catch (error) {
+    console.error('Unable to preserve the local snippet draft', error);
+  }
+}
+
+function removeRecoveredDraft(snippet: Snippet): void {
+  try {
+    const drafts = readRecoveredDrafts().filter((draft) =>
+      recoveryKey(draft.snippet) !== recoveryKey(snippet) ||
+      JSON.stringify(draft.snippet) !== JSON.stringify(snippet),
+    );
+    if (drafts.length) localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
+    else localStorage.removeItem(RECOVERY_KEY);
+    localStorage.removeItem(LEGACY_RECOVERY_KEY);
+  } catch (error) {
+    console.error('Unable to clear the recovered snippet draft', error);
+  }
+}
+
+function removeRecoveredDraftsById(ids: number[]): void {
+  const deletedIds = new Set(ids);
+  try {
+    const drafts = readRecoveredDrafts().filter(
+      (draft) => !draft.snippet.id || !deletedIds.has(draft.snippet.id),
+    );
+    if (drafts.length) localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
+    else localStorage.removeItem(RECOVERY_KEY);
+    localStorage.removeItem(LEGACY_RECOVERY_KEY);
+  } catch (error) {
+    console.error('Unable to clear deleted snippet recovery data', error);
+  }
+}
+
+function readFocusMode(): boolean {
+  try {
+    return localStorage.getItem(FOCUS_MODE_KEY) === 'true';
+  } catch (error) {
+    console.error('Unable to read the saved workspace preference', error);
+    return false;
+  }
+}
+
 function App() {
   const [snippets, setSnippets] = useState<Snippet[]>([]);
-  const [activeSnippet, setActiveSnippet] = useState<Snippet | null>(null);
+  const [recoveredSnippet] = useState(readRecoveredSnippet);
+  const [activeSnippet, setActiveSnippet] = useState<Snippet | null>(recoveredSnippet);
   const [searchQuery, setSearchQuery] = useState('');
-  const [view3D, setView3D] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+  const [workspaceView, setWorkspaceView] = useState<'editor' | 'map' | '3d'>('editor');
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(recoveredSnippet ? 'dirty' : 'idle');
   const [draftSessionKey, setDraftSessionKey] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saveFailure, setSaveFailure] = useState<Snippet | null>(null);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(readFocusMode);
+  const saveVersion = useRef(0);
 
   const fetchSnippets = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
     try {
       const res = await axios.get(`${API_URL}/snippets/`);
       setSnippets(res.data);
       setActiveSnippet((current) => current ?? getPreferredSnippet(res.data));
     } catch (err) {
       console.error('Error fetching snippets', err);
+      setLoadError('The archive could not be reached. Check the connection and try again.');
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let shouldIgnore = false;
+    const request = window.setTimeout(() => void fetchSnippets(), 0);
+    return () => window.clearTimeout(request);
+  }, [fetchSnippets]);
 
-    const loadSnippets = async () => {
-      try {
-        const res = await axios.get(`${API_URL}/snippets/`);
-        if (shouldIgnore) return;
-        setSnippets(res.data);
-        setActiveSnippet((current) => current ?? getPreferredSnippet(res.data));
-      } catch (err) {
-        console.error('Error fetching snippets', err);
-      }
-    };
-
-    void loadSnippets();
-
-    return () => {
-      shouldIgnore = true;
-    };
-  }, []);
-
-  const handleNewSnippet = () => {
-    const newSnippet: Snippet = { title: '', code: '', language: 'python' };
-    setActiveSnippet(newSnippet);
-    setDraftSessionKey((current) => current + 1);
-    setSaveStatus('dirty');
-    setView3D(false);
-  };
-
-  const saveSnippet = async (snippet?: Snippet) => {
+  const saveSnippet = useCallback(async (snippet?: Snippet) => {
     const toSave = snippet || activeSnippet;
     if (!toSave) return;
+    const versionAtSave = saveVersion.current;
     setSaveStatus('saving');
     try {
       const res = toSave.id
         ? await axios.put(`${API_URL}/snippets/${toSave.id}`, toSave)
         : await axios.post(`${API_URL}/snippets/`, toSave);
-      setActiveSnippet(res.data);
       setSnippets((currentSnippets) => {
         const exists = currentSnippets.some((current) => current.id === res.data.id);
         return exists
           ? currentSnippets.map((current) => current.id === res.data.id ? res.data : current)
           : [res.data, ...currentSnippets];
       });
-      setSaveStatus('saved');
+      if (versionAtSave === saveVersion.current) {
+        setActiveSnippet(res.data);
+        setSaveStatus('saved');
+      }
+      setSaveFailure((failed) =>
+        failed && JSON.stringify(failed) === JSON.stringify(toSave) ? null : failed,
+      );
+      removeRecoveredDraft(toSave);
     } catch (err) {
       console.error('Error saving snippet', err);
-      setSaveStatus('error');
+      setSaveFailure(toSave);
+      if (versionAtSave === saveVersion.current) setSaveStatus('error');
     }
-  };
+  }, [activeSnippet]);
+
+  useEffect(() => {
+    if (!activeSnippet || saveStatus !== 'dirty') return;
+    writeRecoveredDraft(activeSnippet);
+  }, [activeSnippet, saveStatus]);
+
+  useEffect(() => {
+    if (isLoading || saveStatus !== 'dirty' || !activeSnippet ||
+      (!activeSnippet.title.trim() && !activeSnippet.code.trim())) return;
+
+    const timeout = window.setTimeout(() => {
+      void saveSnippet(activeSnippet);
+    }, 750);
+    return () => window.clearTimeout(timeout);
+  }, [activeSnippet, isLoading, saveSnippet, saveStatus]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FOCUS_MODE_KEY, String(focusMode));
+    } catch (error) {
+      console.error('Unable to save the workspace preference', error);
+    }
+  }, [focusMode]);
+
+  useEffect(() => {
+    const handleGlobalShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTyping = Boolean(
+        target?.closest('input, textarea, select, [contenteditable="true"]'),
+      );
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsPaletteOpen(true);
+      } else if (event.key === '/' && !isTyping) {
+        event.preventDefault();
+        document.querySelector<HTMLInputElement>('.search-bar')?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalShortcut);
+  }, []);
 
   const handleAnalyzeSnippet = async (snippet: Snippet): Promise<ArchiveIntelligenceResult> =>
     analyzeSnippet(snippet);
 
+  const handleNewSnippet = () => {
+    if (saveStatus === 'dirty' && activeSnippet) {
+      if (activeSnippet.title.trim() || activeSnippet.code.trim()) {
+        void saveSnippet(activeSnippet);
+      } else {
+        removeRecoveredDraft(activeSnippet);
+      }
+    }
+    saveVersion.current += 1;
+    setActiveSnippet({ title: '', code: '', language: 'python' });
+    setDraftSessionKey((current) => current + 1);
+    setSaveStatus('dirty');
+    setWorkspaceView('editor');
+  };
+
   const handleSnippetChange = (updatedSnippet: Snippet) => {
+    saveVersion.current += 1;
     setActiveSnippet(updatedSnippet);
     setSaveStatus('dirty');
     if (updatedSnippet.id) {
@@ -112,17 +282,29 @@ function App() {
   };
 
   const handleSelectSnippet = (snippet: Snippet) => {
-    setActiveSnippet(snippet);
-    setSaveStatus('idle');
+    if (
+      saveStatus === 'dirty' &&
+      activeSnippet &&
+      (activeSnippet.title.trim() || activeSnippet.code.trim())
+    ) {
+      void saveSnippet(activeSnippet);
+    }
+    saveVersion.current += 1;
+    const recovered = snippet.id ? readRecoveredSnippetById(snippet.id) : null;
+    setActiveSnippet(recovered ?? snippet);
+    setSaveStatus(recovered ? 'dirty' : 'idle');
+    setWorkspaceView('editor');
   };
 
   const deleteSnippet = async (id?: number) => {
     if (!id) return;
     try {
       await axios.delete(`${API_URL}/snippets/${id}`);
+      removeRecoveredDraftsById([id]);
+      saveVersion.current += 1;
       setActiveSnippet(null);
       setSaveStatus('idle');
-      setView3D(false);
+      setWorkspaceView('editor');
       fetchSnippets();
     } catch (err) {
       console.error('Error deleting snippet', err);
@@ -134,10 +316,12 @@ function App() {
 
     try {
       await Promise.all(draftIds.map((id) => axios.delete(`${API_URL}/snippets/${id}`)));
+      removeRecoveredDraftsById(draftIds);
       const nextSnippets = snippets.filter((snippet) => !snippet.id || !draftIds.includes(snippet.id));
       setSnippets(nextSnippets);
       setActiveSnippet((current) => {
         if (!current?.id || !draftIds.includes(current.id)) return current;
+        saveVersion.current += 1;
         return getPreferredSnippet(nextSnippets);
       });
       setSaveStatus('idle');
@@ -146,37 +330,116 @@ function App() {
     }
   };
 
+  const filteredSnippets = snippets.filter((snippet) => matchesSnippet(snippet, searchQuery));
+  const toggleFocusMode = () => setFocusMode((current) => !current);
+
   return (
-    <div className="app-container">
-      <Sidebar
-        snippets={snippets}
-        activeSnippet={activeSnippet}
-        onSelect={handleSelectSnippet}
-        onNewSnippet={handleNewSnippet}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onDeleteEmptyDrafts={deleteEmptyDrafts}
-      />
+    <div className={`app-container${focusMode ? ' focus-mode' : ''}`}>
+      {!focusMode && (
+        <Sidebar
+          snippets={snippets}
+          activeSnippet={activeSnippet}
+          onSelect={handleSelectSnippet}
+          onNewSnippet={handleNewSnippet}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onDeleteEmptyDrafts={deleteEmptyDrafts}
+        />
+      )}
 
       <main className="main-content liquid-glass">
-        {activeSnippet && (
+        {!isLoading && !loadError && snippets.length > 0 && (
           <div className="workspace-bar" aria-label="Workspace controls">
             <div className="workspace-context">
               <span>Local archive</span>
-              <strong>{snippets.length} snippets</strong>
+              <strong>{filteredSnippets.length} of {snippets.length} snippets</strong>
             </div>
-            <button 
-              type="button" 
-              className="view-toggle-btn" 
-              onClick={() => setView3D(!view3D)}
-              aria-label={view3D ? 'Switch to Code Editor' : 'Switch to 3D Visualizer'}
-            >
-              {view3D ? <><Code size={16} /> Code Editor</> : <><Eye size={16} /> 3D Visualizer</>}
-            </button>
+            <div className="workspace-actions">
+              {focusMode && (
+                <button type="button" className="workspace-action" onClick={toggleFocusMode}>
+                  <PanelLeft size={15} /> Exit focus
+                </button>
+              )}
+              <button
+                type="button"
+                className={`workspace-action${workspaceView === 'editor' ? ' selected' : ''}`}
+                onClick={() => setWorkspaceView('editor')}
+                aria-pressed={workspaceView === 'editor'}
+              >
+                <Code size={15} /> Editor
+              </button>
+              <button
+                type="button"
+                className={`workspace-action${workspaceView === 'map' ? ' selected' : ''}`}
+                onClick={() => setWorkspaceView('map')}
+                aria-pressed={workspaceView === 'map'}
+              >
+                <Archive size={15} /> Archive map
+              </button>
+              <button
+                type="button"
+                className={`workspace-action${workspaceView === '3d' ? ' selected' : ''}`}
+                onClick={() => setWorkspaceView('3d')}
+                aria-pressed={workspaceView === '3d'}
+              >
+                <Eye size={15} /> 3D view
+              </button>
+              <button type="button" className="workspace-action" onClick={() => setIsPaletteOpen(true)}>
+                <Sparkles size={15} /> Commands <kbd>⌘ K</kbd>
+              </button>
+              {!focusMode && (
+                <button type="button" className="workspace-action" onClick={toggleFocusMode}>
+                  <Focus size={15} /> Focus
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {saveFailure && (
+          <div className="save-recovery-alert" role="alert">
+            <span>Your latest edit could not be saved. It is still kept on this device.</span>
+            <button type="button" onClick={() => void saveSnippet(saveFailure)}>Retry save</button>
           </div>
         )}
 
-        {view3D ? (
+        {isLoading ? (
+          <div className="workspace-message" role="status">
+            <span className="loading-orbit" aria-hidden="true" />
+            <h1>Opening your archive</h1>
+            <p>Loading saved snippets…</p>
+          </div>
+        ) : loadError ? (
+          <div className="workspace-message error-state" role="alert">
+            <span className="message-symbol">!</span>
+            <h1>Your archive is out of reach</h1>
+            <p>{loadError}</p>
+            <button type="button" className="primary-action" onClick={() => void fetchSnippets()}>
+              Try again
+            </button>
+          </div>
+        ) : snippets.length === 0 && !activeSnippet ? (
+          <div className="workspace-message welcome-state">
+            <span className="welcome-mark"><Code size={23} /></span>
+            <p className="eyebrow">A home for your best code</p>
+            <h1>Start your archive.</h1>
+            <p>Save a useful pattern, keep its context close, and find it again in seconds.</p>
+            <button type="button" className="primary-action" onClick={handleNewSnippet}>
+              Create your first snippet
+            </button>
+            <span className="keyboard-hint">Tip: press <kbd>⌘ K</kbd> anytime for quick actions</span>
+          </div>
+        ) : !activeSnippet ? (
+          <div className="workspace-message">
+            <span className="message-symbol">⌕</span>
+            <h1>No matching snippets</h1>
+            <p>Search checks titles, code, language, description, and tags.</p>
+            <button type="button" className="primary-action" onClick={() => setSearchQuery('')}>
+              Clear search
+            </button>
+          </div>
+        ) : workspaceView === 'map' ? (
+          <ArchiveMap snippets={filteredSnippets} onSelect={handleSelectSnippet} />
+        ) : workspaceView === '3d' ? (
           <LazySnippetRunner3D snippet={activeSnippet} />
         ) : (
           <SnippetEditor 
@@ -190,6 +453,28 @@ function App() {
           />
         )}
       </main>
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        snippets={snippets}
+        focusMode={focusMode}
+        onClose={() => setIsPaletteOpen(false)}
+        onSelect={(snippet) => {
+          handleSelectSnippet(snippet);
+          setIsPaletteOpen(false);
+        }}
+        onNewSnippet={() => {
+          handleNewSnippet();
+          setIsPaletteOpen(false);
+        }}
+        onShowMap={() => {
+          setWorkspaceView('map');
+          setIsPaletteOpen(false);
+        }}
+        onToggleFocus={() => {
+          toggleFocusMode();
+          setIsPaletteOpen(false);
+        }}
+      />
     </div>
   );
 }
