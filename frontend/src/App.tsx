@@ -291,6 +291,37 @@ function App() {
     setWorkspaceView('editor');
   };
 
+  const handleDuplicateSnippet = (snippet: Snippet) => {
+    if (
+      saveStatus === 'dirty' &&
+      activeSnippet &&
+      (activeSnippet.title.trim() || activeSnippet.code.trim())
+    ) {
+      void saveSnippet(activeSnippet);
+    }
+
+    const baseTitle = snippet.title.trim() || `${snippet.language} snippet`;
+    const existingTitles = new Set(snippets.map((item) => item.title.trim().toLocaleLowerCase()));
+    let copyTitle = `${baseTitle} (copy)`;
+    let copyNumber = 2;
+    while (existingTitles.has(copyTitle.toLocaleLowerCase())) {
+      copyTitle = `${baseTitle} (copy ${copyNumber})`;
+      copyNumber += 1;
+    }
+
+    saveVersion.current += 1;
+    setActiveSnippet({
+      title: copyTitle,
+      code: snippet.code,
+      language: snippet.language,
+      description: snippet.description ?? '',
+      tags: snippet.tags ?? '',
+    });
+    setDraftSessionKey((current) => current + 1);
+    setSaveStatus('dirty');
+    setWorkspaceView('editor');
+  };
+
   const handleSnippetChange = (updatedSnippet: Snippet) => {
     saveVersion.current += 1;
     setActiveSnippet(updatedSnippet);
@@ -482,6 +513,7 @@ function App() {
             key={activeSnippet?.id ? `snippet-${activeSnippet.id}` : `draft-${draftSessionKey}`}
             snippet={activeSnippet} 
             onChange={handleSnippetChange}
+            onDuplicate={handleDuplicateSnippet}
             onSave={saveSnippet} 
             onDelete={deleteSnippet} 
             saveStatus={saveStatus}

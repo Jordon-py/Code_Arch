@@ -21,6 +21,11 @@ Set `VITE_API_BASE_URL` when the API is hosted elsewhere.
 - Focus mode hides the archive sidebar and remembers the preference locally.
 - Cycle the Midnight (black liquid glass), Aurora, and Ember palettes from the workspace toolbar.
 - Open **Snippet context** to edit searchable description and tag metadata.
+- Duplicate a snippet from the editor to make a separately saved copy with its
+  language, code, description, and tags intact.
+- Open **Code health** for a private, in-browser scan of common cleanup and
+  debugging issues. Findings link directly to their source lines; this
+  lightweight heuristic is not a substitute for a language-specific linter.
 - Use the editor's code map to jump to a line, and its `−` / `+` controls to
   adjust and remember editor text size.
 - The archive map groups snippets by language; select any node to open it.

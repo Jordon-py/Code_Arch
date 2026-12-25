@@ -206,8 +206,42 @@ async function main() {
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-desktop.png'), fullPage: true });
     }
 
+    // Duplicating preserves source, language, and searchable context while creating a new record.
+    const savedTitleBeforeDuplicate = await title.inputValue();
+    const codeBeforeDuplicate = await page.getByLabel('Code Editor').inputValue();
+    const descriptionBeforeDuplicate = await page.getByLabel('Snippet description').inputValue();
+    const tagsBeforeDuplicate = await page.getByLabel('Snippet tags').inputValue();
+    await page.getByRole('button', { name: 'Duplicate snippet' }).click();
+    await page.waitForFunction(() =>
+      document.querySelector('[aria-label="Snippet Title"]')?.value?.endsWith('(copy)'),
+    );
+    assert.equal(await page.getByLabel('Code Editor').inputValue(), codeBeforeDuplicate);
+    assert.equal(await page.getByLabel('Snippet description').inputValue(), descriptionBeforeDuplicate);
+    assert.equal(await page.getByLabel('Snippet tags').inputValue(), tagsBeforeDuplicate);
+    assert.equal(await page.getByLabel('Select Language').inputValue(), 'javascript');
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
+    assert.ok(snippets.some((snippet) => snippet.title === `${savedTitleBeforeDuplicate} (copy)`));
+
+    // The local quality inspector reports actionable findings and navigates to their source line.
+    await page.getByLabel('Code Editor').fill(
+      `// TODO: remove debug\nconsole.log("debug");\n${'x'.repeat(130)}\ndebugger;`,
+    );
+    await page.getByRole('button', { name: 'Inspect code quality' }).click();
+    const healthPanel = page.getByRole('region', { name: 'Local code health inspection' });
+    await healthPanel.waitFor();
+    assert.match(await healthPanel.innerText(), /4 findings/);
+    assert.match(await healthPanel.innerText(), /code stays local/);
+    await healthPanel.getByRole('button', { name: /Jump to line 2: Console debug output/ }).click();
+    assert.equal(await page.getByLabel('Code Editor').evaluate((element) => document.activeElement === element), true);
+    await page.getByLabel('Select Language').selectOption('python');
+    await page.getByLabel('Code Editor').fill('try:\n    perform_work()\nexcept:\n    pass');
+    assert.match(await healthPanel.innerText(), /Bare except catches every exception/);
+    assert.doesNotMatch(await healthPanel.innerText(), /Console debug output/);
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
+
     // Empty and failed archive states provide an explicit next action and retry path.
     snippets = [];
+    await page.evaluate(() => localStorage.removeItem('code-archive.unsaved-snippets.v1'));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Create your first snippet' }).waitFor();
     failReads = true;
@@ -252,7 +286,7 @@ async function main() {
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-mobile.png'), fullPage: true });
     }
 
-    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, black glass material, contextual metadata, copy shortcut, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
+    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, black glass material, contextual metadata, copy shortcut, snippet duplication, local code health inspection, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
     await context.close();
   } finally {
     if (browser) await browser.close();

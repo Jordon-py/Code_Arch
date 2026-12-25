@@ -5,9 +5,11 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  CopyPlus,
   LoaderCircle,
   Minus,
   Plus,
+  ScanSearch,
   Save,
   Sparkles,
   Tags,
@@ -17,6 +19,7 @@ import {
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import type { ArchiveIntelligenceResult } from '../api/archiveIntelligence';
 import type { SaveStatus } from '../App';
+import { inspectCode } from '../utils/codeHealth';
 
 interface Snippet {
   id?: number;
@@ -30,6 +33,7 @@ interface Snippet {
 interface SnippetEditorProps {
   snippet: Snippet | null;
   onChange: (snippet: Snippet) => void;
+  onDuplicate: (snippet: Snippet) => void;
   onSave: (snippet: Snippet) => void;
   onDelete: (id: number) => void;
   saveStatus: SaveStatus;
@@ -116,6 +120,7 @@ function SaveStatusIcon({ status }: { status: SaveStatus }) {
 export function SnippetEditor({
   snippet,
   onChange,
+  onDuplicate,
   onSave,
   onDelete,
   saveStatus,
@@ -128,6 +133,7 @@ export function SnippetEditor({
   const [tagInput, setTagInput] = useState('');
   const [editorScale, setEditorScale] = useState(readEditorScale);
   const [copyFeedback, setCopyFeedback] = useState('');
+  const [isCodeHealthOpen, setIsCodeHealthOpen] = useState(false);
   const codeTextareaRef = useRef<HTMLTextAreaElement>(null);
   const codeValue = snippet?.code ?? '';
   const editorFontSize = `${(0.9 * editorScale).toFixed(2)}rem`;
@@ -139,6 +145,10 @@ export function SnippetEditor({
       characterCount: codeValue.length,
     };
   }, [codeValue]);
+  const codeHealthFindings = useMemo(
+    () => inspectCode(codeValue, snippet?.language ?? ''),
+    [codeValue, snippet?.language],
+  );
   const lineNumbers = useMemo(
     () => Array.from({ length: Math.max(editorMetrics.lineCount, 1) }, (_, index) => index + 1),
     [editorMetrics.lineCount],
@@ -322,6 +332,17 @@ export function SnippetEditor({
             )}
             <span>{intelligenceStatus === 'analyzing' ? 'Reviewing' : 'AI Review'}</span>
           </button>
+          <button
+            type="button"
+            className={`action-btn health-trigger${isCodeHealthOpen ? ' active' : ''}`}
+            onClick={() => setIsCodeHealthOpen((open) => !open)}
+            aria-label="Inspect code quality"
+            aria-expanded={isCodeHealthOpen}
+            aria-controls="code-health-panel"
+            title="Inspect code quality locally"
+          >
+            <ScanSearch size={18} />
+          </button>
           <select 
             className="language-selector"
             aria-label="Select Language"
@@ -338,6 +359,16 @@ export function SnippetEditor({
           </select>
           <button type="button" className="action-btn" onClick={copyToClipboard} title="Copy Code" aria-label="Copy Code">
             {copied ? <Check size={18} color="#00ff00" /> : <Copy size={18} />}
+          </button>
+          <button
+            type="button"
+            className="action-btn"
+            onClick={() => onDuplicate(snippet)}
+            title="Duplicate snippet"
+            aria-label="Duplicate snippet"
+            disabled={!snippet.title.trim() && !snippet.code.trim()}
+          >
+            <CopyPlus size={18} />
           </button>
           <div className="editor-scale-controls" aria-label="Editor text size">
             <button
@@ -399,6 +430,51 @@ export function SnippetEditor({
           </label>
         </div>
       </details>
+
+      {isCodeHealthOpen && (
+        <section
+          id="code-health-panel"
+          className="code-health-panel"
+          aria-label="Local code health inspection"
+        >
+          <header className="code-health-header">
+            <div>
+              <span className="code-health-kicker">Local inspection</span>
+              <h2>Code health</h2>
+            </div>
+            <span className="code-health-privacy">Runs in this browser · code stays local</span>
+          </header>
+          <div className="code-health-summary" aria-live="polite">
+            {codeHealthFindings.length
+              ? `${codeHealthFindings.length} ${codeHealthFindings.length === 1 ? 'finding' : 'findings'} · ${editorMetrics.lineCount} lines checked`
+              : `No known issues detected · ${editorMetrics.lineCount} lines checked`}
+          </div>
+          {codeHealthFindings.length ? (
+            <ul className="code-health-findings">
+              {codeHealthFindings.map((finding) => (
+                <li key={finding.id}>
+                  <button
+                    type="button"
+                    className={`code-health-finding ${finding.severity}`}
+                    onClick={() => jumpToLine(finding.line)}
+                    aria-label={`Jump to line ${finding.line}: ${finding.message}`}
+                  >
+                    <span className="code-health-line">L{finding.line}</span>
+                    <span className="code-health-copy">
+                      <strong>{finding.message}</strong>
+                      <span>{finding.suggestion}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="code-health-empty">
+              This lightweight check looks for common cleanup and debugging issues; it is not a full language linter.
+            </p>
+          )}
+        </section>
+      )}
 
       {intelligenceStatus !== 'idle' && (
         <section className={`ai-review-panel ${intelligenceStatus}`} aria-label="Archive Intelligence review">
