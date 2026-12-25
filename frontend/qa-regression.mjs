@@ -98,6 +98,16 @@ async function main() {
     assert.ok(
       Number.parseFloat(await page.locator('.sidebar').evaluate((element) => getComputedStyle(element).borderRadius)) >= 20,
     );
+    const opticalFinish = await page.evaluate(() => ({
+      ambientLayers: (getComputedStyle(document.body).backgroundImage.match(/radial-gradient/g) ?? []).length,
+      workspaceRadius: Number.parseFloat(getComputedStyle(document.querySelector('.workspace-bar')).borderRadius),
+      editorDepth: getComputedStyle(document.querySelector('.code-container')).boxShadow,
+      createActionColor: getComputedStyle(document.querySelector('.new-btn')).backgroundImage,
+    }));
+    assert.ok(opticalFinish.ambientLayers >= 3, 'The canvas should retain its layered ambient lighting.');
+    assert.ok(opticalFinish.workspaceRadius >= 16, 'Workspace controls should read as a distinct floating toolbar.');
+    assert.notEqual(opticalFinish.editorDepth, 'none', 'The code stage should retain its recessed depth treatment.');
+    assert.match(opticalFinish.createActionColor, /linear-gradient/, 'The primary create action should use the polished glass palette.');
     if (screenshotDir) {
       await mkdir(screenshotDir, { recursive: true });
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-black-glass.png'), fullPage: true });
