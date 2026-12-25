@@ -1,6 +1,7 @@
 import { ArchiveX, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Snippet } from '../App';
+import { matchesSnippet } from '../utils/snippetSearch';
 
 interface SidebarProps {
   snippets: Snippet[];
@@ -24,16 +25,12 @@ export function Sidebar({
   const [isDraftReviewOpen, setIsDraftReviewOpen] = useState(false);
   const [isConfirmingCleanup, setIsConfirmingCleanup] = useState(false);
   const [isCleaningDrafts, setIsCleaningDrafts] = useState(false);
-  const normalizedSearch = searchQuery.trim().toLowerCase();
   const emptyDrafts = useMemo(
     () => snippets.filter((snippet) => snippet.id && !snippet.title.trim() && !snippet.code.trim()),
     [snippets],
   );
   const emptyDraftIds = emptyDrafts.map((snippet) => snippet.id as number);
-  const filteredSnippets = snippets.filter((snippet) =>
-    snippet.title.toLowerCase().includes(normalizedSearch) ||
-    snippet.language.toLowerCase().includes(normalizedSearch)
-  ).sort((first, second) => {
+  const filteredSnippets = snippets.filter((snippet) => matchesSnippet(snippet, searchQuery)).sort((first, second) => {
     const firstScore = Number(Boolean(first.title.trim())) + Number(Boolean(first.code.trim()));
     const secondScore = Number(Boolean(second.title.trim())) + Number(Boolean(second.code.trim()));
     return secondScore - firstScore;
@@ -91,6 +88,7 @@ export function Sidebar({
           className="search-bar"
           placeholder="Search snippets..."
           aria-label="Search snippets"
+          aria-keyshortcuts="/"
           value={searchQuery}
           onChange={(event) => onSearchChange(event.target.value)}
           style={{ paddingLeft: '36px' }}
@@ -127,6 +125,11 @@ export function Sidebar({
       )}
 
       <div className="snippet-list">
+        {filteredSnippets.length === 0 && (
+          <p className="snippet-list-empty">
+            {snippets.length ? 'No snippets match this search.' : 'Your saved snippets will appear here.'}
+          </p>
+        )}
         {filteredSnippets.map((snippet, index) => (
           <button
             key={snippet.id ?? index}

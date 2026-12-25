@@ -1,164 +1,63 @@
-# 🧠 Codebase Audit Report
-
-## Component & File Usage Analysis
-
-### 🗃️ Empty or Near-Empty Files
-
-### `/frontend/src/components/SnippetCard/SnippetCard.jsx` (Unused Module)
-
-**Flag:** 🗃️ Empty file
-
-**Root Issue:** No implementation or export present
-
-**Mentor Insight:** This file is likely a placeholder for a component that was never implemented or was removed. Keeping empty files can cause confusion and bloat in the codebase.
-
-**Refactor Tip:** Remove the file if not needed, or implement the component if planned.
-
-**Best Practice Reminder:** Avoid leaving empty files in the repository; they should be either implemented or deleted.
-
-**Suggestion:** If a SnippetCard component is needed, scaffold it with prop types and a minimal render.
-
----
-
-### `/frontend/src/data/snippets.js`
-
-**Flag:** 🗃️ Empty file
-
-**Root Issue:** No data or export present
-
-**Mentor Insight:** This file may have been intended for static snippet data or as a mock data source. Empty data files can mislead future contributors.
-
-**Refactor Tip:** Remove or populate with sample data if used for development/testing.
-
-**Best Practice Reminder:** Keep data files meaningful and up-to-date.
-
----
-
-### `/frontend/src/components/SnippetList.jsx`
-
-**Flag:** 🗃️ Trivial implementation (only a stub comment and export)
-
-**Root Issue:** No logic or rendering present
-
-**Mentor Insight:** This file is a stub and does not provide any functionality. It may be a placeholder for future development.
-
-**Refactor Tip:** Implement the component or remove the file until needed.
-
-**Best Practice Reminder:** Avoid committing stubs unless part of an active development branch.
-
----
-
-### `/frontend/src/hooks/useSnippets.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only a stub function present
-
-**Mentor Insight:** Custom hooks should encapsulate reusable logic. This file currently does not provide any value.
-
-**Refactor Tip:** Implement the hook or remove the file.
-
-**Best Practice Reminder:** Only include hooks that are used and provide meaningful abstraction.
-
----
-
-### `/frontend/src/services/snippetApi.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only comments, no implementation
-
-**Mentor Insight:** Service files should encapsulate API logic. This file is a placeholder.
-
-**Refactor Tip:** Implement API methods or remove the file.
-
-**Best Practice Reminder:** Service files should be implemented or omitted.
-
----
-
-### `/frontend/src/utils/normalizeTags.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only a comment, no logic
-
-**Mentor Insight:** Utility files should provide reusable logic. This file is a placeholder.
-
-**Refactor Tip:** Implement the utility or remove the file.
-
-**Best Practice Reminder:** Only include utility files with actual logic.
-
----
-
-### `/server/controllers/snippetsController.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only comments, no implementation
-
-**Mentor Insight:** Controller files should contain business logic for routes. This file is a placeholder.
-
-**Refactor Tip:** Implement controller logic or remove the file.
-
-**Best Practice Reminder:** Controller files should be implemented or omitted.
-
----
-
-### `/server/models/Snippet.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only comments, no schema defined
-
-**Mentor Insight:** Model files should define Mongoose schemas. This file is a placeholder.
-
-**Refactor Tip:** Implement the schema or remove the file.
-
-**Best Practice Reminder:** Model files should be implemented or omitted.
-
----
-
-### `/server/routes/snippets.js`
-
-**Flag:** 🗃️ Trivial/boilerplate
-
-**Root Issue:** Only comments, no route definitions
-
-**Mentor Insight:** Route files should define Express routes. This file is a placeholder.
-
-**Refactor Tip:** Implement the routes or remove the file.
-
-**Best Practice Reminder:** Route files should be implemented or omitted.
-
----
-
-## 💤 Unused or Stale Modules
-
-### `/frontend/src/components/SnippetCard/SnippetCard.jsx`
-
-// 🔍 Not referenced in any import map — likely stale module
-
-**Root Issue:** No imports found across frontend
-
-**Mentor Insight:** This likely indicates dead component logic or unfinished feature.
-
-**Refactor Tip:** Consider merging or safely removing after verifying against dynamic imports.
-
-**Best Practice Reminder:** Keep components traceable from your UI map.
-
----
-
-## 🔁 Redundant or Duplicated Logic
-
-_No direct duplication detected in provided files, but monitor for repeated patterns as the codebase grows._
-
----
-
-## 🧩 Refactor Candidates
-
-- Consider abstracting repeated form validation logic (if it appears in multiple places) into a shared utility.
-- If multiple components use similar layout or animation logic, abstract into hooks or HOCs.
-
----
-
-## End of Audit
+# CodeArch repository audit
+
+## Architecture verified
+
+- **Frontend:** React 19, TypeScript, Vite, custom CSS, and a lazy-loaded
+  React Three Fiber visualizer in `frontend/src`.
+- **API:** FastAPI routes and SQLModel contracts in `backend/main.py` and
+  `backend/models.py`.
+- **Persistence:** SQLite, configured in `backend/database.py`; there is no
+  MongoDB or Express service in this checkout.
+- **AI assistance:** `backend/ai_service.py` calls Ollama when configured and
+  provides fallback analysis. The frontend calls it through
+  `frontend/src/api/archiveIntelligence.ts`.
+- **Deployment:** `vercel.json` builds and serves the frontend. The root
+  `Procfile` invokes `npm start`, but the root package does not define a
+  `start` script. No workflow definitions are checked into this source tree;
+  repository-level CodeQL and Netlify checks are configured externally.
+
+## Baseline weaknesses and changes
+
+| Area | Before | Change |
+| --- | --- | --- |
+| Navigation | Search and snippet selection were sidebar-only; no global action launcher. | Added a keyboard-accessible command palette (`Ctrl/⌘ K`) and `/` search shortcut. |
+| Search | Matched only title and language. | Search now includes code, description, and tags in the sidebar, command palette, and map. |
+| Save safety | Save depended on explicit save/blur; edits could disappear on reload. | Debounced autosave, version checks against stale responses, local recovery records, and a visible retry for failed writes. |
+| Recovery UX | Initial API failures and empty archives had no useful guidance. | Added loading, empty, retryable API error, and failed-save recovery states. |
+| Workspace adaptation | No distraction-free editor state. | Added persisted focus mode with an in-workspace exit control. |
+| Archive discovery | Snippets were presented as a flat list, while the 3D view was a separate demo. | Added an interactive language-cluster map whose snippet nodes open the editor. |
+| Visual consistency | Color values and surface treatments were scattered; no coherent app-wide LCH tokens. | Centralized core palette, contrast, surfaces, focus ring, spacing, and responsive map/command styles in `frontend/src/index.css`. |
+
+## Implementation and verification
+
+The five functional improvements are command navigation, autosave and local
+recovery, full-content search, contextual loading/empty/error guidance, and
+persistent focus mode. The two visual improvements are the LCH-centered
+responsive design system and the interactive language-cluster archive map.
+
+The follow-up refinement adds three frontend treatments: selectable Midnight,
+Aurora, and Ember palettes; a clickable code minimap; and an editable snippet
+context inspector. It also adds a remembered editor text-size control and
+`Ctrl/⌘ Shift C` copy shortcut with accessible feedback.
+
+The latest layout pass makes Midnight a near-black liquid-glass workspace,
+using translucent layered surfaces, specular edge highlights, restrained
+background lighting, and reduced blur on mobile to balance depth and clarity.
+
+`frontend/qa-regression.mjs` exercises those behaviors in Chromium using a
+mocked API, including desktop/mobile viewport checks and reduced-motion
+preferences. Run it with `npm --prefix frontend run qa:regression`. Build and
+lint commands are `npm run build` and `npm run lint` at the repository root.
+
+## Remaining risks and recommended follow-up
+
+- The Three.js visualizer's production chunk is about 951 kB minified. It is
+  lazy-loaded, but still triggers Vite's large-chunk warning when built.
+- Production API hosting and `VITE_API_BASE_URL` are not configured in this
+  repository. Confirm the deployment topology before setting the production
+  URL; do not point it at a development/local service.
+- The `Procfile` startup command currently has no matching root `start` script.
+- Backend production hosting and API URL configuration are not defined here.
+- The repository build's npm install reported 24 advisories in the existing
+  dependency tree (1 low, 12 moderate, 9 high, 2 critical). This feature branch
+  adds no dependencies; triage and remediation should be a separate change.

@@ -1,18 +1,25 @@
-import { useMemo, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   CircleCheck,
   Copy,
+  CopyPlus,
   LoaderCircle,
+  Minus,
+  Plus,
+  ScanSearch,
   Save,
   Sparkles,
+  Tags,
   Trash2,
   X,
 } from 'lucide-react';
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import type { ArchiveIntelligenceResult } from '../api/archiveIntelligence';
 import type { SaveStatus } from '../App';
+import { inspectCode } from '../utils/codeHealth';
 
 interface Snippet {
   id?: number;
@@ -26,6 +33,7 @@ interface Snippet {
 interface SnippetEditorProps {
   snippet: Snippet | null;
   onChange: (snippet: Snippet) => void;
+  onDuplicate: (snippet: Snippet) => void;
   onSave: (snippet: Snippet) => void;
   onDelete: (id: number) => void;
   saveStatus: SaveStatus;
@@ -33,6 +41,17 @@ interface SnippetEditorProps {
 }
 
 type IntelligenceStatus = 'idle' | 'analyzing' | 'ready' | 'error';
+const EDITOR_SCALE_KEY = 'code-archive.editor-scale.v1';
+
+function readEditorScale(): number {
+  try {
+    const savedScale = Number(localStorage.getItem(EDITOR_SCALE_KEY));
+    return Number.isFinite(savedScale) && savedScale >= 0.8 && savedScale <= 1.4 ? savedScale : 1;
+  } catch (error) {
+    console.error('Unable to read the editor text size preference', error);
+    return 1;
+  }
+}
 
 const saveStatusCopy: Record<SaveStatus, string> = {
   idle: 'Ready',
@@ -47,7 +66,7 @@ const premiumSyntaxTheme: Record<string, CSSProperties> = {
     color: '#e8edf6',
     background: 'transparent',
     fontFamily: 'var(--font-mono)',
-    fontSize: '0.9rem',
+    fontSize: 'var(--editor-font-size, 0.9rem)',
     lineHeight: 1.6,
     textShadow: 'none',
     whiteSpace: 'pre',
@@ -56,7 +75,7 @@ const premiumSyntaxTheme: Record<string, CSSProperties> = {
     color: '#e8edf6',
     background: 'transparent',
     fontFamily: 'var(--font-mono)',
-    fontSize: '0.9rem',
+    fontSize: 'var(--editor-font-size, 0.9rem)',
     lineHeight: 1.6,
     textShadow: 'none',
   },
@@ -101,6 +120,7 @@ function SaveStatusIcon({ status }: { status: SaveStatus }) {
 export function SnippetEditor({
   snippet,
   onChange,
+  onDuplicate,
   onSave,
   onDelete,
   saveStatus,
@@ -111,7 +131,12 @@ export function SnippetEditor({
   const [intelligenceError, setIntelligenceError] = useState('');
   const [reviewDraft, setReviewDraft] = useState<ArchiveIntelligenceResult | null>(null);
   const [tagInput, setTagInput] = useState('');
+  const [editorScale, setEditorScale] = useState(readEditorScale);
+  const [copyFeedback, setCopyFeedback] = useState('');
+  const [isCodeHealthOpen, setIsCodeHealthOpen] = useState(false);
+  const codeTextareaRef = useRef<HTMLTextAreaElement>(null);
   const codeValue = snippet?.code ?? '';
+  const editorFontSize = `${(0.9 * editorScale).toFixed(2)}rem`;
 
   const editorMetrics = useMemo(() => {
     const lineCount = codeValue.length ? codeValue.split(/\r\n|\r|\n/).length : 0;
@@ -120,10 +145,47 @@ export function SnippetEditor({
       characterCount: codeValue.length,
     };
   }, [codeValue]);
+  const codeHealthFindings = useMemo(
+    () => inspectCode(codeValue, snippet?.language ?? ''),
+    [codeValue, snippet?.language],
+  );
   const lineNumbers = useMemo(
     () => Array.from({ length: Math.max(editorMetrics.lineCount, 1) }, (_, index) => index + 1),
     [editorMetrics.lineCount],
   );
+  const lineStarts = useMemo(() => {
+    const starts = [0];
+    for (let index = 0; index < codeValue.length; index += 1) {
+      if (codeValue[index] === '\r' || codeValue[index] === '\n') {
+        if (codeValue[index] === '\r' && codeValue[index + 1] === '\n') index += 1;
+        starts.push(index + 1);
+      }
+    }
+    return starts;
+  }, [codeValue]);
+  const minimapSegments = useMemo(() => {
+    const lines = codeValue.split(/\r\n|\r|\n/);
+    const stride = Math.max(1, Math.ceil(lines.length / 80));
+    return Array.from({ length: Math.ceil(lines.length / stride) }, (_, index) => {
+      const start = index * stride;
+      const segmentLines = lines.slice(start, start + stride);
+      const maxLength = Math.max(...segmentLines.map((line) => Math.min(line.length, 100)), 0);
+      return {
+        startLine: start + 1,
+        endLine: Math.min(start + stride, lines.length),
+        width: Math.max(5, maxLength),
+        hasCode: segmentLines.some((line) => line.trim()),
+      };
+    });
+  }, [codeValue]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EDITOR_SCALE_KEY, String(editorScale));
+    } catch (error) {
+      console.error('Unable to save the editor text size preference', error);
+    }
+  }, [editorScale]);
 
   if (!snippet) {
     return (
@@ -138,6 +200,11 @@ export function SnippetEditor({
   };
 
   const handleEditorShortcut = (event: KeyboardEvent<HTMLElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      void copyToClipboard();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
       handleSave();
@@ -149,13 +216,34 @@ export function SnippetEditor({
     if (nextTarget?.closest('.ai-review-panel') || nextTarget?.closest('.intelligence-btn')) {
       return;
     }
-    handleSave();
+    if (saveStatus === 'dirty' && (snippet.title.trim() || snippet.code.trim())) {
+      handleSave();
+    }
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(snippet.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(snippet.code);
+      setCopied(true);
+      setCopyFeedback('Copied to clipboard');
+      window.setTimeout(() => {
+        setCopied(false);
+        setCopyFeedback('');
+      }, 1800);
+    } catch (error) {
+      console.error('Unable to copy the snippet to the clipboard', error);
+      setCopyFeedback('Clipboard access is unavailable');
+    }
+  };
+
+  const jumpToLine = (line: number) => {
+    const editor = codeTextareaRef.current;
+    if (!editor) return;
+    const offset = lineStarts[line - 1] ?? codeValue.length;
+    const lineHeight = Number.parseFloat(window.getComputedStyle(editor).lineHeight) || 24;
+    editor.focus();
+    editor.setSelectionRange(offset, offset);
+    editor.scrollTop = Math.max(0, (line - 1) * lineHeight - editor.clientHeight * 0.35);
   };
 
   const handleAnalyze = async () => {
@@ -207,7 +295,11 @@ export function SnippetEditor({
   };
 
   return (
-    <section className="editor-shell" onKeyDown={handleEditorShortcut}>
+    <section
+      className="editor-shell"
+      onKeyDown={handleEditorShortcut}
+      style={{ '--editor-font-size': editorFontSize } as CSSProperties}
+    >
       <div className="editor-header">
         <div className="title-group">
           <input
@@ -240,6 +332,17 @@ export function SnippetEditor({
             )}
             <span>{intelligenceStatus === 'analyzing' ? 'Reviewing' : 'AI Review'}</span>
           </button>
+          <button
+            type="button"
+            className={`action-btn health-trigger${isCodeHealthOpen ? ' active' : ''}`}
+            onClick={() => setIsCodeHealthOpen((open) => !open)}
+            aria-label="Inspect code quality"
+            aria-expanded={isCodeHealthOpen}
+            aria-controls="code-health-panel"
+            title="Inspect code quality locally"
+          >
+            <ScanSearch size={18} />
+          </button>
           <select 
             className="language-selector"
             aria-label="Select Language"
@@ -257,6 +360,35 @@ export function SnippetEditor({
           <button type="button" className="action-btn" onClick={copyToClipboard} title="Copy Code" aria-label="Copy Code">
             {copied ? <Check size={18} color="#00ff00" /> : <Copy size={18} />}
           </button>
+          <button
+            type="button"
+            className="action-btn"
+            onClick={() => onDuplicate(snippet)}
+            title="Duplicate snippet"
+            aria-label="Duplicate snippet"
+            disabled={!snippet.title.trim() && !snippet.code.trim()}
+          >
+            <CopyPlus size={18} />
+          </button>
+          <div className="editor-scale-controls" aria-label="Editor text size">
+            <button
+              type="button"
+              onClick={() => setEditorScale((scale) => Math.max(0.8, Number((scale - 0.1).toFixed(1))))}
+              aria-label="Decrease editor text size"
+              title="Decrease editor text size"
+            >
+              <Minus size={13} />
+            </button>
+            <span aria-live="polite">{Math.round(editorScale * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setEditorScale((scale) => Math.min(1.4, Number((scale + 0.1).toFixed(1))))}
+              aria-label="Increase editor text size"
+              title="Increase editor text size"
+            >
+              <Plus size={13} />
+            </button>
+          </div>
           <button type="button" className="action-btn" onClick={handleSave} title="Save" aria-label="Save Snippet">
             <Save size={18} />
           </button>
@@ -267,6 +399,82 @@ export function SnippetEditor({
           )}
         </div>
       </div>
+
+      <details className="snippet-context">
+        <summary>
+          <span className="context-summary-title"><Tags size={15} /> Snippet context</span>
+          <span className="context-summary-value">
+            {snippet.tags?.trim() || snippet.description?.trim() || 'Add notes and tags'}
+          </span>
+          <ChevronDown size={15} className="context-chevron" />
+        </summary>
+        <div className="context-fields">
+          <label>
+            <span>Description</span>
+            <textarea
+              aria-label="Snippet description"
+              rows={2}
+              placeholder="What does this snippet solve?"
+              value={snippet.description ?? ''}
+              onChange={(event) => onChange({ ...snippet, description: event.target.value })}
+            />
+          </label>
+          <label>
+            <span>Tags</span>
+            <input
+              aria-label="Snippet tags"
+              placeholder="react, api, utility"
+              value={snippet.tags ?? ''}
+              onChange={(event) => onChange({ ...snippet, tags: event.target.value })}
+            />
+          </label>
+        </div>
+      </details>
+
+      {isCodeHealthOpen && (
+        <section
+          id="code-health-panel"
+          className="code-health-panel"
+          aria-label="Local code health inspection"
+        >
+          <header className="code-health-header">
+            <div>
+              <span className="code-health-kicker">Local inspection</span>
+              <h2>Code health</h2>
+            </div>
+            <span className="code-health-privacy">Runs in this browser · code stays local</span>
+          </header>
+          <div className="code-health-summary" aria-live="polite">
+            {codeHealthFindings.length
+              ? `${codeHealthFindings.length} ${codeHealthFindings.length === 1 ? 'finding' : 'findings'} · ${editorMetrics.lineCount} lines checked`
+              : `No known issues detected · ${editorMetrics.lineCount} lines checked`}
+          </div>
+          {codeHealthFindings.length ? (
+            <ul className="code-health-findings">
+              {codeHealthFindings.map((finding) => (
+                <li key={finding.id}>
+                  <button
+                    type="button"
+                    className={`code-health-finding ${finding.severity}`}
+                    onClick={() => jumpToLine(finding.line)}
+                    aria-label={`Jump to line ${finding.line}: ${finding.message}`}
+                  >
+                    <span className="code-health-line">L{finding.line}</span>
+                    <span className="code-health-copy">
+                      <strong>{finding.message}</strong>
+                      <span>{finding.suggestion}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="code-health-empty">
+              This lightweight check looks for common cleanup and debugging issues; it is not a full language linter.
+            </p>
+          )}
+        </section>
+      )}
 
       {intelligenceStatus !== 'idle' && (
         <section className={`ai-review-panel ${intelligenceStatus}`} aria-label="Archive Intelligence review">
@@ -382,12 +590,20 @@ export function SnippetEditor({
             <span key={lineNumber}>{lineNumber}</span>
           ))}
         </div>
-        <textarea 
+        <textarea
+          ref={codeTextareaRef}
           className="code-input"
           aria-label="Code Editor"
           value={snippet.code}
           onChange={(e) => onChange({...snippet, code: e.target.value})}
           onBlur={handleBlurSave}
+          onScroll={(event) => {
+            const container = event.currentTarget.parentElement;
+            const display = container?.querySelector<HTMLElement>('.code-display');
+            const gutter = container?.querySelector<HTMLElement>('.line-gutter');
+            if (display) display.scrollTop = event.currentTarget.scrollTop;
+            if (gutter) gutter.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
+          }}
           spellCheck="false"
         />
         <SyntaxHighlighter
@@ -395,7 +611,7 @@ export function SnippetEditor({
           style={premiumSyntaxTheme}
           customStyle={{
             margin: 0,
-            padding: '1.5rem 1.5rem 1.5rem 4.6rem',
+            padding: '1.5rem 4.2rem 1.5rem 4.6rem',
             background: 'transparent',
             height: '100%',
             overflow: 'auto',
@@ -404,8 +620,33 @@ export function SnippetEditor({
         >
           {snippet.code || ' '}
         </SyntaxHighlighter>
+        <nav
+          className="code-minimap"
+          aria-label="Code map"
+          style={{ height: `${Math.max(28, Math.min(editorMetrics.lineCount * 6, 480))}px` }}
+        >
+          {minimapSegments.map((segment) => {
+            const lineLabel = segment.startLine === segment.endLine
+              ? `line ${segment.startLine}`
+              : `lines ${segment.startLine} to ${segment.endLine}`;
+            return (
+              <button
+                type="button"
+                key={segment.startLine}
+                className={`minimap-segment${segment.hasCode ? ' populated' : ''}`}
+                onClick={() => jumpToLine(segment.startLine)}
+                aria-label={`Jump to ${lineLabel}`}
+                title={`Jump to ${lineLabel}`}
+                style={{ top: `${((segment.startLine - 1) / editorMetrics.lineCount) * 100}%` }}
+              >
+                <span style={{ width: `${segment.width}%` }} />
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
+      {copyFeedback && <span className="copy-feedback" role="status">{copyFeedback}</span>}
       <footer className="editor-status-bar" aria-label="Snippet details">
         <span>{snippet.language.toUpperCase()}</span>
         <span>{editorMetrics.lineCount} lines</span>
