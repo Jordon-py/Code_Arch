@@ -1,0 +1,24 @@
+/* One keyboard order for both command actions and literal code hits. */
+.command-dialog { width: min(42rem, calc(100vw - 1.2rem)); margin-top: min(10dvh, 5rem); max-height: 84dvh; }
+.command-panel { grid-template-rows: auto auto minmax(0, 1fr) auto; max-height: min(84dvh, 44rem); }
+#command-guide { padding: .75rem 1rem .2rem; font-size: .76rem; color: var(--text-secondary); }
+#command-guide kbd { color: var(--trim-mint); white-space: nowrap; }
+.command-results { overscroll-behavior: contain; }
+.command-item { width: 100%; min-height: 2.85rem; }
+.command-item[aria-current="true"] {
+  border-color: var(--trim-blue-glow); background: linear-gradient(110deg, var(--trim-blue-glow), var(--surface-soft));
+  color: var(--text-primary);
+}
+.command-item svg, .command-item small { color: var(--ink, var(--trim-mint)); flex: none; }
+.hit-label { display: grid; min-width: 0; gap: .3rem; }
+.hit-label strong, .hit-label code { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.hit-label code { font: .78rem var(--font-mono); color: var(--text-secondary); }
+.hit-label mark { color: var(--trim-orange); background: var(--trim-orange-glow); border-radius: .2rem; }
+@media (max-width: 680px) {
+  .command-dialog { margin-top: 1rem; }
+  .command-panel { max-height: 76dvh; }
+  .command-search { padding: .65rem; gap: .5rem; }
+  #command-guide { font-size: .68rem; padding-inline: .6rem; }
+  .command-results { padding: .35rem; }
+  .command-item { gap: .4rem; padding-inline: .5rem; }
+}

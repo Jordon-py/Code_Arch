@@ -29,6 +29,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
+from sqlalchemy import delete
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi.responses import JSONResponse
 
@@ -38,7 +39,12 @@ from backend.models import (
     Snippet,
     SnippetAnalysisRequest,
     SnippetAnalysisResponse,
+    ExpectedVersion,
+    RevisionList,
+    RevisionSummary,
+    SnippetBase,
     SnippetCreate,
+    SnippetRevision,
     SnippetRead,
     SnippetUpdate,
 )
@@ -104,10 +110,10 @@ def archive_owner(authorization: str | None = Header(default=None)) -> str | Non
     return hashlib.sha256(authorization[7:].encode()).hexdigest()
 
 
-def owned(session: Session, snippet_id: int, owner: str | None):
-    row = session.exec(select(Snippet).where(
-        Snippet.id == snippet_id, Snippet.owner_digest == owner
-    )).first()
+def owned(session: Session, snippet_id: int, owner: str | None, *, lock: bool = False):
+    query = select(Snippet).where(Snippet.id == snippet_id, Snippet.owner_digest == owner)
+    # Serialize writes on the parent, including the first version and history deletion.
+    row = session.exec(query.with_for_update() if lock else query).first()
     if row is None:
         raise HTTPException(404, "Snippet not found")
     return row
@@ -116,7 +122,8 @@ def owned(session: Session, snippet_id: int, owner: str | None):
 @app.get("/health")
 def readiness(session: Session = Depends(get_session)):
     session.exec(select(Snippet.id, Snippet.owner_digest).limit(1)).first()
-    return {"status": "ok", "database": session.get_bind().dialect.name}
+    session.exec(select(SnippetRevision.id).limit(1)).first()
+    return {"status": "ok", "database": session.get_bind().dialect.name, "history_limit": HISTORY_LIMIT}
 
 
 @app.get("/")
@@ -152,7 +159,7 @@ def update_snippet(
     snippet: SnippetUpdate,
     session: Session = Depends(get_session), owner: str | None = Depends(archive_owner),
 ):
-    db_snippet = owned(session, snippet_id, owner)
+    db_snippet = owned(session, snippet_id, owner, lock=True)
 
     update_data = snippet.model_dump(exclude_unset=True)
     if not update_data:
@@ -160,10 +167,14 @@ def update_snippet(
 
     if any(update_data.get(field, "") is None for field in ("title", "language", "code")):
         raise HTTPException(422, "Required fields cannot be null")
+    if all(getattr(db_snippet, key) == value for key, value in update_data.items()):
+        return db_snippet
+    tracking = latest_id(session, snippet_id) is not None
     for key, value in update_data.items():
         setattr(db_snippet, key, value)
 
-    session.add(db_snippet)
+    if tracking:
+        record_version(session, db_snippet, "edit")
     session.commit()
     session.refresh(db_snippet)
     return db_snippet
@@ -171,8 +182,10 @@ def update_snippet(
 
 @app.delete("/snippets/{snippet_id}")
 def delete_snippet(snippet_id: int, session: Session = Depends(get_session), owner: str | None = Depends(archive_owner)) -> dict[str, bool]:
-    snippet = owned(session, snippet_id, owner)
-
+    snippet = owned(session, snippet_id, owner, lock=True)
+    # SQLite may have foreign keys disabled. PostgreSQL cascades from the parent.
+    if session.get_bind().dialect.name == "sqlite":
+        session.exec(delete(SnippetRevision).where(SnippetRevision.snippet_id == snippet_id))
     session.delete(snippet)
     session.commit()
     return {"ok": True}
@@ -185,3 +198,95 @@ def analyze_snippet(
 ):
     snippets = session.exec(select(Snippet).where(Snippet.owner_digest == owner).limit(100)).all()
     return analyze_snippet_with_ollama(request, snippets)
+
+
+HISTORY_LIMIT = 12
+
+
+def latest_id(session: Session, snippet_id: int) -> int | None:
+    return session.exec(select(SnippetRevision.id).where(
+        SnippetRevision.snippet_id == snippet_id
+    ).order_by(SnippetRevision.id.desc()).limit(1)).first()
+
+
+def require_head(session: Session, snippet_id: int, expected: int):
+    if latest_id(session, snippet_id) != expected:
+        raise HTTPException(409, "Version history changed. Refresh before continuing.")
+
+
+def record_version(session: Session, row: Snippet, kind: str):
+    """The edit, its snapshot and retention limit all commit or roll back together."""
+    fields = SnippetBase.model_validate(row).model_dump()
+    lines = len(re.split(r"\r\n?|\n", row.code)) if row.code else 0
+    session.add(SnippetRevision(snippet_id=row.id, kind=kind, lines=lines, **fields))
+    session.flush()
+    expired = select(SnippetRevision.id).where(
+        SnippetRevision.snippet_id == row.id
+    ).order_by(SnippetRevision.id.desc()).offset(HISTORY_LIMIT)
+    session.exec(delete(SnippetRevision).where(SnippetRevision.id.in_(expired))
+                 .execution_options(synchronize_session=False))
+
+
+def version_list(session: Session, row: Snippet) -> RevisionList:
+    columns = select(SnippetRevision.id, SnippetRevision.saved_at, SnippetRevision.kind, SnippetRevision.lines)
+    recent = session.exec(columns.where(SnippetRevision.snippet_id == row.id)
+                          .order_by(SnippetRevision.id.desc()).limit(HISTORY_LIMIT))
+    versions = [RevisionSummary(id=key, saved_at=when, kind=kind, lines=lines)
+                for key, when, kind, lines in recent]
+    return RevisionList(current=SnippetRead.model_validate(row), versions=versions)
+
+
+def get_version(session: Session, snippet_id: int, version_id: int) -> SnippetRevision:
+    version = session.exec(select(SnippetRevision).where(
+        SnippetRevision.snippet_id == snippet_id, SnippetRevision.id == version_id
+    )).first()
+    if version is None:
+        raise HTTPException(404, "Version not found")
+    return version
+
+
+@app.get("/snippets/{snippet_id}/history", response_model=RevisionList)
+def read_history(snippet_id: int, session: Session = Depends(get_session), owner: str | None = Depends(archive_owner)):
+    return version_list(session, owned(session, snippet_id, owner, lock=True))
+
+
+@app.post("/snippets/{snippet_id}/history", response_model=RevisionList)
+def start_history(snippet_id: int, session: Session = Depends(get_session), owner: str | None = Depends(archive_owner)):
+    row = owned(session, snippet_id, owner, lock=True)
+    if latest_id(session, snippet_id) is None:
+        record_version(session, row, "initial")
+    result = version_list(session, row)
+    session.commit()
+    return result
+
+
+@app.get("/snippets/{snippet_id}/history/{version_id}", response_model=SnippetBase)
+def preview_version(snippet_id: int, version_id: int, session: Session = Depends(get_session),
+                    owner: str | None = Depends(archive_owner)):
+    owned(session, snippet_id, owner)
+    return get_version(session, snippet_id, version_id)
+
+
+@app.post("/snippets/{snippet_id}/history/{version_id}/restore", response_model=SnippetRead)
+def restore_version(snippet_id: int, version_id: int, expected: ExpectedVersion,
+                    session: Session = Depends(get_session), owner: str | None = Depends(archive_owner)):
+    row = owned(session, snippet_id, owner, lock=True)
+    require_head(session, snippet_id, expected.expected_head)
+    version = get_version(session, snippet_id, version_id)
+    fields = SnippetBase.model_validate(version).model_dump()
+    if any(getattr(row, key) != value for key, value in fields.items()):
+        row.sqlmodel_update(fields)
+        record_version(session, row, "restore")
+    result = SnippetRead.model_validate(row)
+    session.commit()
+    return result
+
+
+@app.delete("/snippets/{snippet_id}/history")
+def clear_history(snippet_id: int, expected_head: int, session: Session = Depends(get_session),
+                  owner: str | None = Depends(archive_owner)):
+    owned(session, snippet_id, owner, lock=True)
+    require_head(session, snippet_id, expected_head)
+    session.exec(delete(SnippetRevision).where(SnippetRevision.snippet_id == snippet_id))
+    session.commit()
+    return {"ok": True}

@@ -1,0 +1,82 @@
+/* Native dialogs trap focus. Keep the version list and source independently scrollable. */
+.version-dialog {
+  width: min(58rem, 95vw); max-height: 92dvh; margin: auto; padding: 1.35rem;
+  border: 1px solid var(--border-subtle); border-radius: 1.3rem;
+  background: radial-gradient(ellipse at 0 0, var(--ambient-blue), transparent 65%), var(--bg-secondary);
+  color: var(--text-primary); box-shadow: var(--glass-depth);
+}
+.version-dialog::backdrop { backdrop-filter: blur(8px); background: lch(0% 0 0 / .68); }
+.version-dialog[data-compare="false"] { width: min(29rem, 95vw); }
+.version-dialog :is(header, footer), .version-tabs, .history-caption, .history-warning {
+  display: flex; gap: .65rem; align-items: center; flex-wrap: wrap;
+}
+.version-dialog header { color: var(--trim-mint); }
+.version-dialog h2 { font-size: 1.14rem; letter-spacing: -.035em; color: var(--text-primary); }
+.version-dialog header button { margin-left: auto; }
+.version-dialog button, .history-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.35rem;
+  padding: .4rem .75rem; border-radius: .65rem; background: transparent; color: var(--text-secondary);
+  border: 1px solid var(--border-subtle); font: 560 .8rem var(--font-body); cursor: pointer;
+}
+.version-dialog button:disabled, .history-trigger:disabled { opacity: .5; cursor: default; }
+.version-dialog button:not(:disabled):hover, .history-trigger:not(:disabled):hover { border-color: var(--trim-mint); }
+.version-dialog button[aria-pressed="true"] { color: var(--trim-mint); background: var(--surface-soft); }
+.version-dialog button.history-primary { background: var(--trim-mint); color: var(--bg-primary); }
+.version-dialog button.history-primary:not(:disabled):hover { background: var(--text-primary); }
+.history-empty { display: grid; gap: .9rem; text-align: center; justify-items: center; padding: 1.5rem 0 .35rem; }
+.history-empty > svg { color: var(--trim-mint); }
+.history-empty p, p.history-empty, .history-warning, .version-dialog footer span {
+  color: var(--text-secondary); line-height: 1.6; font-size: .86rem;
+}
+.history-caption { justify-content: space-between; padding-block: .9rem; font-size: .85rem; color: var(--text-secondary); }
+.history-caption strong { max-width: 65%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.history-warning { margin-bottom: .8rem; color: var(--trim-orange); }
+.history-grid { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1rem; height: clamp(14rem, 45dvh, 31rem); }
+.history-grid nav { overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; }
+.history-grid nav button { display: grid; flex: none; gap: .25rem; justify-content: stretch; text-align: left; padding: .8rem; }
+.history-grid nav button[aria-pressed="true"] { border-color: var(--trim-mint); }
+.history-grid time { color: var(--text-secondary); font-size: .7rem; font-weight: 450; }
+.version-compare { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto 1fr;
+  background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: .8rem; }
+.version-tabs { border-bottom: 1px solid var(--border-subtle); gap: .2rem; padding: .45rem; }
+.version-tabs button { border: 0; }
+.version-body { min-height: 0; overflow: auto; padding-block: .6rem; }
+.version-body pre, .version-body p { padding: .5rem .9rem; font-size: .82rem; }
+.version-body pre { font-family: var(--font-mono); }
+.version-body p { color: var(--text-secondary); overflow-wrap: anywhere; }
+.meta-change strong { text-transform: capitalize; margin-right: .45rem; }
+.line-compare { width: max-content; min-width: 100%; font: .8rem/1.8 var(--font-mono); }
+.line-compare > div { display: flex; gap: .65rem; padding: 0 .65rem; }
+.line-compare span { flex: 0 0 4ch; color: var(--text-muted); text-align: right; }
+.line-compare code, .line-compare b { white-space: pre; font: inherit; }
+.change-count { margin-left: auto; font: .82rem var(--font-mono); }
+.line-compare .add, .change-count b:first-child { color: var(--trim-mint); }
+.line-compare .remove, .change-count b:last-child { color: var(--trim-rose); }
+.line-compare :is(.add, .remove) { background: color-mix(in lch, currentColor 9%, transparent); }
+.version-dialog footer { padding-top: 1rem; justify-content: end; }
+.version-dialog .history-clear { margin-right: auto; border-color: transparent; }
+.version-dialog footer span { margin-right: auto; }
+.editor-status-bar .history-trigger { margin-left: auto; min-height: 2rem; border-color: transparent; }
+.editor-status-bar .editor-scale-controls { margin-left: 0; }
+@media (max-width: 680px) {
+  .version-dialog { padding: .8rem; }
+  .history-grid { grid-template-columns: 100%; grid-template-rows: auto minmax(10rem, 1fr); gap: .6rem; height: min(53dvh, 26rem); }
+  .history-grid nav { flex-direction: row; overflow: auto; scroll-snap-type: x proximity; }
+  .history-grid nav button { scroll-snap-align: start; }
+  .line-compare { width: 100%; font-size: .75rem; }
+  .line-compare > div { gap: .4rem; padding-inline: .3rem; }
+  .line-compare span { flex-basis: 3ch; }
+  .line-compare code, .version-body pre { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+  .version-body pre { font-size: .74rem; }
+  .history-grid nav button { padding: .6rem; }
+  .version-dialog button { font-size: .74rem; padding-inline: .55rem; min-height: 2.6rem; }
+  .version-dialog footer { gap: .3rem; }
+  .version-dialog footer > span { flex-basis: 100%; }
+  .version-dialog .history-clear { padding-inline: .22rem; }
+  .editor-status-bar .history-trigger { font-size: .75rem; padding: .35rem; min-height: 2.5rem; }
+  .editor-status-bar > span:nth-child(-n+3) { display: none; }
+}
+@media (max-width: 387px) {
+  .version-dialog footer button svg { display: none; }
+  .version-dialog footer button { padding-inline: .35rem; }
+}

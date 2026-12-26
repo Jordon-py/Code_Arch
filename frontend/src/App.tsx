@@ -6,16 +6,22 @@ import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
 import { ArchiveMap } from './components/ArchiveMap';
+import { revealCode, type Jump } from './utils/commandSearch';
 import { CommandPalette } from './components/CommandPalette';
 import { archiveClient } from './api/config';
 import { analyzeSnippet } from './api/archiveIntelligence';
 import type { ArchiveIntelligenceResult } from './api/archiveIntelligence';
 import { filterArchive, readNavigation, saveNavigation } from './utils/archiveNavigation';
 import { flushEdits, type SaveJob } from './utils/saveQueue';
+import { VersionHistory } from './components/VersionHistory';
 import { Welcome } from './components/Welcome';
 import { BackupDialog } from './components/BackupDialog';
 import './archive.css';
 import './studio.css';
+import './components/commands.css';
+import './components/history.css';
+import './components/codeMap.css';
+import './components/welcome.css';
 
 const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
@@ -185,6 +191,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saveFailure, setSaveFailure] = useState<SaveJob | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [browse, setBrowse] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -319,7 +326,7 @@ function App() {
 
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsPaletteOpen(true);
+        if (!isLoading && !loadError) setIsPaletteOpen(true);
       } else if (event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey &&
         !event.altKey) {
         event.preventDefault();
@@ -334,7 +341,7 @@ function App() {
 
     window.addEventListener('keydown', handleGlobalShortcut);
     return () => window.removeEventListener('keydown', handleGlobalShortcut);
-  }, []);
+  }, [isLoading, loadError]);
 
   const handleAnalyzeSnippet = async (snippet: Snippet): Promise<ArchiveIntelligenceResult> =>
     analyzeSnippet(snippet);
@@ -417,9 +424,23 @@ function App() {
     setWorkspaceView('editor');
   };
 
+  const openLocation = (snippet: Snippet, jump?: Jump) => {
+    // A jump inside this document preserves the native undo stack and other open tools.
+    flushSync(() => {
+      setIsPaletteOpen(false);
+      setBrowse(false);
+      setWorkspaceView('editor');
+      if (!activeSnippet || activeSnippet.id !== snippet.id) handleSelectSnippet(snippet);
+    });
+    const editor = document.querySelector<HTMLTextAreaElement>('.code-input');
+    if (!editor) return;
+    if (jump) revealCode(editor, jump);
+    else editor.focus();
+  };
+
   const deleteSnippet = async (id?: number) => {
     if (!id || writers.current.has('snippet-' + id)) return;
-    if (!window.confirm('Delete this snippet from your cloud archive? This cannot be undone.')) return;
+    if (!window.confirm('Delete this snippet and its version history from your cloud archive? This cannot be undone.')) return;
     try {
       await archiveClient.delete(`/snippets/${id}`);
       removeRecoveredDraftsById([id]);
@@ -593,24 +614,14 @@ function App() {
           <ArchiveMap snippets={filteredSnippets} onSelect={handleSelectSnippet}
             languageFilter={language} onLanguageChange={setLanguage} />
         ) : workspaceView === '3d' ? (
-          <LazySnippetRunner3D snippet={activeSnippet} onJump={(line) => {
-            setWorkspaceView('editor');
-            requestAnimationFrame(() => {
-              const editor = document.querySelector<HTMLTextAreaElement>('.code-input');
-              if (!editor) return;
-              const lines = editor.value.split('\n');
-              const offset = lines.slice(0, line - 1).reduce((sum, value) => sum + value.length + 1, 0);
-              editor.focus();
-              editor.setSelectionRange(offset, offset + (lines[line - 1]?.length ?? 0));
-              editor.scrollTop = Math.max(0, (line - 1) * parseFloat(getComputedStyle(editor).lineHeight) - editor.clientHeight / 3);
-            });
-          }} />
+          <LazySnippetRunner3D snippet={activeSnippet} onJump={line => openLocation(activeSnippet, { line })} />
         ) : (
           <SnippetEditor 
             key={session}
             snippet={activeSnippet} 
             onChange={handleSnippetChange}
             onDuplicate={handleDuplicateSnippet}
+            onHistory={() => setShowHistory(true)}
             onSave={saveSnippet} 
             onDelete={deleteSnippet} 
             saveStatus={saveStatus}
@@ -618,6 +629,21 @@ function App() {
           />
         )}
       </main>
+      {showHistory && activeSnippet?.id && (
+        <VersionHistory snippet={activeSnippet} status={saveStatus} close={() => setShowHistory(false)}
+          openCopy={(snapshot) => {
+            setShowHistory(false);
+            handleDuplicateSnippet(snapshot);
+          }}
+          onRestored={(saved) => {
+            setShowHistory(false);
+            beginSession();
+            setSnippets(items => items.map(item => item.id === saved.id ? saved : item));
+            setActiveSnippet(saved);
+            setSaveStatus('saved');
+          }}
+        />
+      )}
       {showBackup && (
         <BackupDialog
           snippets={activeSnippet && !activeSnippet.id && (activeSnippet.code || activeSnippet.title)
@@ -631,28 +657,27 @@ function App() {
           }}
         />
       )}
-      <CommandPalette
-        isOpen={isPaletteOpen}
-        snippets={snippets}
-        focusMode={focusMode}
-        onClose={() => setIsPaletteOpen(false)}
-        onSelect={(snippet) => {
-          handleSelectSnippet(snippet);
-          setIsPaletteOpen(false);
-        }}
-        onNewSnippet={() => {
-          handleNewSnippet();
-          setIsPaletteOpen(false);
-        }}
-        onShowMap={() => {
-          setWorkspaceView('map');
-          setIsPaletteOpen(false);
-        }}
-        onToggleFocus={() => {
-          toggleFocusMode();
-          setIsPaletteOpen(false);
-        }}
-      />
+      {isPaletteOpen && (
+        <CommandPalette
+          snippets={snippets}
+          active={activeSnippet}
+          focusMode={focusMode}
+          onClose={() => setIsPaletteOpen(false)}
+          onSelect={openLocation}
+          onNewSnippet={() => {
+            handleNewSnippet();
+            setIsPaletteOpen(false);
+          }}
+          onShowMap={() => {
+            setWorkspaceView('map');
+            setIsPaletteOpen(false);
+          }}
+          onToggleFocus={() => {
+            toggleFocusMode();
+            setIsPaletteOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
