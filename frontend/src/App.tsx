@@ -1,7 +1,7 @@
 // Coordinate archive navigation, editor recovery and server saves.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Archive, Box, Code, Command, Focus, HardDriveDownload, Palette, PanelLeft } from 'lucide-react';
+import { Archive, Box, Code, Command, Focus, HardDriveDownload, PanelLeft } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
@@ -16,21 +16,22 @@ import { flushEdits, type SaveJob } from './utils/saveQueue';
 import { VersionHistory } from './components/VersionHistory';
 import { Welcome } from './components/Welcome';
 import { BackupDialog } from './components/BackupDialog';
+import { Appearance } from './components/Appearance';
+import { useAppearance } from './utils/useAppearance';
+import { glassReflection } from './utils/glassReflection';
 import './archive.css';
 import './studio.css';
 import './components/commands.css';
 import './components/history.css';
 import './components/codeMap.css';
 import './components/welcome.css';
+import './glass.css';
 
 // A numeric ID from an earlier API can refer to unrelated code on a new host.
 const EARLIER_RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
 const RECOVERY_KEY = EARLIER_RECOVERY_KEY + ':' + API_URL;
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
 const FOCUS_MODE_KEY = 'code-archive.focus-mode.v1';
-const THEME_STORAGE_KEY = 'code-archive.theme.v1';
-const themes = ['midnight', 'aurora', 'ember'] as const;
-type WorkspaceTheme = (typeof themes)[number];
 
 export interface Snippet {
   id?: number;
@@ -154,16 +155,6 @@ function readFocusMode(): boolean {
   }
 }
 
-function readWorkspaceTheme(): WorkspaceTheme {
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    return themes.find((theme) => theme === saved) ?? 'midnight';
-  } catch (error) {
-    console.error('Unable to read the saved color theme', error);
-    return 'midnight';
-  }
-}
-
 function App() {
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const [recoveredSnippet] = useState(readRecoveredSnippet);
@@ -193,7 +184,7 @@ function App() {
   const [browse, setBrowse] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(readFocusMode);
-  const [theme, setTheme] = useState<WorkspaceTheme>(readWorkspaceTheme);
+  const appearance = useAppearance();
 
   const fetchSnippets = useCallback(async () => {
     setIsLoading(true);
@@ -303,15 +294,6 @@ function App() {
       console.error('Unable to save the workspace preference', error);
     }
   }, [focusMode]);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch (error) {
-      console.error('Unable to save the selected color theme', error);
-    }
-  }, [theme]);
 
   useEffect(() => {
     const handleGlobalShortcut = (event: KeyboardEvent) => {
@@ -488,13 +470,9 @@ function App() {
     return next;
   });
   const toggleFocusMode = () => setFocusMode((current) => !current);
-  const cycleTheme = () => setTheme((current) => {
-    const currentIndex = themes.indexOf(current);
-    return themes[(currentIndex + 1) % themes.length];
-  });
-
   return (
-    <div className={`app-container${focusMode ? ' focus-mode' : ''}`} data-theme={theme}>
+    <div className={`app-container${focusMode ? ' focus-mode' : ''}`} data-theme={appearance.theme}>
+      <div className="glass-backdrop" aria-hidden="true" />
       {!focusMode && (
         <Sidebar
           browse={browse}
@@ -518,8 +496,8 @@ function App() {
       )}
 
       <main className="main-content liquid-glass">
-        {!isLoading && !loadError && (activeSnippet || focusMode) && (
-          <div className="workspace-bar" aria-label="Workspace controls">
+        {!isLoading && !loadError && (activeSnippet || (snippets.length > 0 && focusMode)) && (
+          <div className="workspace-bar" aria-label="Workspace controls" {...glassReflection}>
             <div className="workspace-context">
               <strong role="status">{filteredSnippets.length} of {snippets.length} snippets</strong>
               {focusMode && hasFilters && (
@@ -560,12 +538,9 @@ function App() {
                 </button>
                 <button className="workspace-action" onClick={() => setShowBackup(true)}
                   aria-label="Archive backup" title="Back up or restore snippets">
-                  <HardDriveDownload size={18} /> Backup
+                  <HardDriveDownload size={18} /> <span>Backup</span>
                 </button>
-                <button className="workspace-action theme-action" onClick={cycleTheme}
-                  aria-label={`Change color theme. Current theme: ${theme}`} title={`Color theme: ${theme}`}>
-                  <Palette size={17} />
-                </button>
+                <Appearance {...appearance} />
                 <button className="workspace-action" onClick={toggleFocusMode}
                   aria-label={focusMode ? 'Exit focus' : 'Focus'} title={focusMode ? 'Exit focus' : 'Focus'}>
                   {focusMode ? <PanelLeft size={17} /> : <Focus size={17} />}
@@ -597,7 +572,7 @@ function App() {
             </button>
           </div>
         ) : snippets.length === 0 && !activeSnippet ? (
-          <Welcome create={handleNewSnippet} restore={() => setShowBackup(true)} />
+          <Welcome appearance={<Appearance {...appearance} />} create={handleNewSnippet} restore={() => setShowBackup(true)} />
         ) : !activeSnippet ? (
           <div className="workspace-message">
             <span className="message-symbol">⌕</span>

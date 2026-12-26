@@ -44,7 +44,7 @@ async function main() {
   try {
     await waitForApp();
     browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROMIUM_PATH });
-    const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    const context = await browser.newContext({ colorScheme: 'dark', viewport: { width: 1440, height: 960 } });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appUrl });
     const page = await context.newPage();
 
@@ -115,7 +115,8 @@ async function main() {
     }
 
     // Theme choices update the LCH palette and survive later reloads.
-    await page.getByRole('button', { name: /Change color theme/ }).click();
+    await page.getByRole('button', { name: 'More appearance options' }).click();
+    await page.getByRole('button', { name: 'Aurora', exact: true }).click();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'aurora');
 
     // The mini-map offers direct keyboard-accessible navigation into code.

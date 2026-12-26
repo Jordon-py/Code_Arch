@@ -19,7 +19,10 @@ Set `VITE_API_BASE_URL` when the API is hosted elsewhere.
 - Snippets save automatically after a short pause. An unsaved draft is also
   kept in browser storage and restored after a reload.
 - Focus mode hides the archive sidebar and remembers the preference locally.
-- Cycle the Midnight (black liquid glass), Aurora, and Ember palettes from the workspace toolbar.
+- Choose **Light** (white glass) or **Dark** (black glass) with the sun and moon
+  buttons on the welcome screen or workspace toolbar. The arrow opens **Use
+  device setting**, **Aurora**, and **Ember**. Explicit choices sync across
+  tabs on the same site. Your existing Midnight choice opens Dark.
 - Open **Snippet context** to edit searchable description and tag metadata.
 - Duplicate a snippet from the editor to make a separately saved copy with its
   language, code, description, and tags intact.
@@ -38,6 +41,7 @@ regression suite uses the existing Playwright dependency:
 
 ```sh
 npm --prefix frontend run qa:regression
+(cd frontend && node qa-glass.mjs)
 ```
 
 Install the matching Playwright browser once with

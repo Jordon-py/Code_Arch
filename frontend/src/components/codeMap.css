@@ -1,7 +1,8 @@
 /* The luminous rail encodes actual source, scroll position and local inspection markers. */
 .code-container {
   --rail: clamp(5.4rem, 8vw, 8.5rem);
-  --inset: 1.35rem calc(var(--rail) + 2rem) 1.35rem 4.5rem;
+  --gutter: 3.4rem;
+  --inset: 1.35rem 1rem 1.35rem 1.1rem;
   background: radial-gradient(ellipse at 6% 0%, color-mix(in lch, var(--ink) 7%, transparent), transparent 63%), var(--bg-primary);
 }
 .code-container::before {
@@ -9,7 +10,12 @@
   opacity: .45; height: 1px;
 }
 .code-container:focus-within { border-color: color-mix(in lch, var(--ink) 42%, var(--bg-secondary)); }
-.code-container .line-gutter { padding: 0; min-height: 0; }
+/* The caret and both highlight layers share a viewport clear of the floating map. */
+.code-container :is(.code-input, .code-display, .match-layer) {
+  left: var(--gutter);
+  width: calc(100% - var(--gutter) - var(--rail) - 1rem);
+}
+.code-container .line-gutter { width: var(--gutter); padding: 0; min-height: 0; }
 .code-container .line-gutter span {
   position: absolute; right: 0; width: 100%; padding-inline-end: .9rem; text-align: end;
   font-size: .86em; line-height: 1.86; border-left: 2px solid transparent;
@@ -91,7 +97,7 @@
 .map-dialog input[type="number"] { width: 4.4rem; }
 .map-dialog label { font-size: .82rem; }
 @media (max-width: 680px) {
-  .code-container { --rail: 2.1rem; --inset: 1.35rem 3.25rem 1.35rem 2.85rem; }
+  .code-container { --rail: 2.25rem; --gutter: 2.25rem; --inset: 1.35rem .3rem 1.35rem .6rem; }
   .code-container .line-gutter span { padding-inline-end: .35rem; font-size: .74em; line-height: 2.16; }
   .source-map { top: .4rem; right: .35rem; width: 2.25rem; }
   .map-expand { min-height: 2.75rem; }

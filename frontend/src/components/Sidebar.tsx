@@ -1,5 +1,5 @@
 // Sidebar browsing shares one ordered result set with the map and workspace count.
-import { ArchiveX, ChevronDown, Layers, Pin, Plus, Search, X } from 'lucide-react';
+import { ArchiveX, ChevronDown, Pin, Plus, Search, X } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Snippet } from '../App';
 import { languageLabel, languageOf } from '../utils/archiveNavigation';
@@ -110,7 +110,7 @@ export function Sidebar({
       }
     }}>
       <div className="sidebar-header">
-        <div className="brand"><Layers size={23} aria-hidden="true" />Code_Archive</div>
+        <div className="brand"><img src="/favicon.svg" width="29" height="29" alt="" />Code_Archive</div>
         <div className="archive-count" aria-label="Saved snippet count">
           <strong>{meaningfulSnippetCount}</strong>
           <span>saved</span>

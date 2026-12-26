@@ -63,10 +63,14 @@ definitions are checked into this repository.
 - Search is client-side over title, code, language, description, and tags.
 - AI review is an explicit user action and normal snippet saving remains
   available when the AI service is offline.
-- The Midnight/Aurora/Ember workspace palette and editor text size preference
-  persist locally; the editor's code map provides direct line navigation.
-- Midnight now uses the near-black liquid-glass surface system, with layered
-  transparency and specular edges that retain contrast on mobile.
+- The editor text size preference persists locally. Its code map provides direct line navigation.
+
+### White and black glass
+
+- The welcome screen and workspace share `Appearance.tsx`. The head script in `frontend/index.html` sets the initial appearance before paint. Keep its supported choices in sync with `useAppearance.ts`. A missing or unknown preference follows the device. Dark reuses the stored Midnight value so existing choices survive. Selecting the device setting removes just the appearance key.
+- `glass.css` defines the two optical surfaces, syntax colors, contrast fallbacks and focus styles. Each theme loads one original WebP texture. `glassReflection.ts` positions an edge reflection on mouse movement. Reduced motion skips pointer tracking, reduced transparency removes the texture and blur, and forced colors use the native editor text.
+- The input, Prism display and search marker share the gutter and map offsets in `components/codeMap.css`. Adjust all three together to keep horizontal scrolling aligned.
+- Run `npm run build` and `node qa-glass.mjs` from `frontend` for appearance persistence, cross-tab changes, keyboard navigation, token contrast, small screens and accessibility preferences. The test intercepts archive requests and checks that changing appearance issues no writes. This UI update adds no API calls or database changes.
 
 ## Archive navigation and visual browsing
 

@@ -8,7 +8,16 @@
       name="description"
       content="CodeArch is a premium code archiver for saving, reviewing, and reusing high-value snippets."
     />
-    <title>CodeArch Command Center</title>
+    <title>Code_Archive</title>
+    <!-- Set the surface before Vite paints so a saved theme never flashes the other palette. -->
+    <script>
+      (() => {
+        let theme
+        try { theme = localStorage.getItem('code-archive.theme.v1') } catch {}
+        document.documentElement.dataset.theme = ['light', 'midnight', 'aurora', 'ember'].includes(theme)
+          ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'midnight' : 'light'
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
