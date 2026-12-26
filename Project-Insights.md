@@ -86,3 +86,12 @@ definitions are checked into this repository.
 ## Hosting
 
 The Vercel project codearch serves https://codearch-blue.vercel.app from the repository root. Its sibling code-arch-api serves https://code-arch-api.vercel.app and uses Neon project patient-cake-82777810. Keep DATABASE_URL exclusively on the API. Netlify's codearc-hive site publishes a redirect only. A browser key is origin-specific, so a Netlify key does not transfer to Vercel.
+
+## Editing, backups and mobile navigation
+
+- The workspace now groups Editor, Archive map and 3D view together. On smaller screens, Library expands to reveal the same search, languages, pins and snippet list. The plus button creates a draft. Press / outside a field to search the archive.
+- The empty screen offers a first draft or backup restore. Backup downloads versioned JSON containing snippet text, language, notes, tags and pin state. Each file is unencrypted, excludes cloud IDs and access keys, and should be kept private. Large archives split into independently restorable parts of up to 25 MiB each.
+- Restore validates every entry locally before showing a preview. Confirming adds only distinct content through the existing POST endpoint. Exact copies are skipped even if their pin differs. Same-title edits remain separate. If the connection fails, reload and preview the file again to compare against current cloud data.
+- Inside the editor, Ctrl or Cmd + F opens literal search. Enter and Shift + Enter cycle through results. Match case, Replace, Replace all and Undo replacement are available. Escape returns to the selected text. Both scroll axes use the same type metrics for the code, caret and match overlay.
+- saveQueue.ts serializes writes per snippet within the current tab. Edits made while the initial POST is in flight are sent by PUT using its returned ID. The editor retains focus when a draft receives its ID. Browser recovery still has a single slot for an unassigned draft. The API does not support conflict resolution across tabs.
+- From frontend, run npm run lint, npm run build, npm run qa:regression, node qa-studio.mjs and node qa-orbit.mjs. The browser suites use mock cloud responses. Set QA_SCREENSHOT_DIR for optional captures. No new runtime dependencies, database migrations or backend routes are required.

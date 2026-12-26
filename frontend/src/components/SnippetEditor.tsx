@@ -1,3 +1,4 @@
+// Keep native text editing, code navigation and syntax highlighting on a shared coordinate system.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
 import {
   AlertTriangle,
@@ -11,6 +12,7 @@ import {
   Plus,
   ScanSearch,
   Save,
+  Search,
   Sparkles,
   Tags,
   Trash2,
@@ -19,6 +21,7 @@ import {
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import type { ArchiveIntelligenceResult } from '../api/archiveIntelligence';
 import type { SaveStatus } from '../App';
+import { FindBar } from './FindBar';
 import { inspectCode } from '../utils/codeHealth';
 
 interface Snippet {
@@ -135,7 +138,17 @@ export function SnippetEditor({
   const [copyFeedback, setCopyFeedback] = useState('');
   const [isCodeHealthOpen, setIsCodeHealthOpen] = useState(false);
   const codeTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const codeValue = snippet?.code ?? '';
+  const [searchEditor, setSearchEditor] = useState<HTMLTextAreaElement | null>(null);
+  // Textareas normalize CRLF. Keep line navigation, search offsets and the overlay in sync.
+  const codeValue = useMemo(() => (snippet?.code ?? '').replace(/\r\n?/g, '\n'), [snippet?.code]);
+  const openSearch = () => {
+    if (searchEditor) document.querySelector<HTMLInputElement>('.find-query')?.select();
+    else setSearchEditor(codeTextareaRef.current);
+  };
+  const closeSearch = () => {
+    setSearchEditor(null);
+    codeTextareaRef.current?.focus();
+  };
   const editorFontSize = `${(0.9 * editorScale).toFixed(2)}rem`;
 
   const editorMetrics = useMemo(() => {
@@ -200,6 +213,17 @@ export function SnippetEditor({
   };
 
   const handleEditorShortcut = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape' && searchEditor) {
+      event.preventDefault();
+      closeSearch();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      openSearch();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'c') {
       event.preventDefault();
       void copyToClipboard();
@@ -316,6 +340,20 @@ export function SnippetEditor({
             {saveStatusCopy[saveStatus]}
           </div>
         </div>
+        <select
+          className="language-selector"
+          aria-label="Select Language"
+          value={snippet.language}
+          onChange={(e) => {
+            onChange({...snippet, language: e.target.value});
+          }}
+          onBlur={handleBlurSave}
+        >
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="html">HTML</option>
+          <option value="css">CSS</option>
+        </select>
         <div className="editor-actions">
           <button
             type="button"
@@ -343,20 +381,10 @@ export function SnippetEditor({
           >
             <ScanSearch size={18} />
           </button>
-          <select 
-            className="language-selector"
-            aria-label="Select Language"
-            value={snippet.language}
-            onChange={(e) => {
-              onChange({...snippet, language: e.target.value});
-            }}
-            onBlur={handleBlurSave}
-          >
-            <option value="python">Python</option>
-            <option value="javascript">JavaScript</option>
-            <option value="html">HTML</option>
-            <option value="css">CSS</option>
-          </select>
+          <button type="button" className="action-btn" onClick={openSearch} aria-label="Find and replace"
+            aria-keyshortcuts="Control+f Meta+f" aria-expanded={!!searchEditor} title="Find and replace (Ctrl or Cmd + F)">
+            <Search size={17} />
+          </button>
           <button type="button" className="action-btn" onClick={copyToClipboard} title="Copy Code" aria-label="Copy Code">
             {copied ? <Check size={18} color="#00ff00" /> : <Copy size={18} />}
           </button>
@@ -370,30 +398,11 @@ export function SnippetEditor({
           >
             <CopyPlus size={18} />
           </button>
-          <div className="editor-scale-controls" aria-label="Editor text size">
-            <button
-              type="button"
-              onClick={() => setEditorScale((scale) => Math.max(0.8, Number((scale - 0.1).toFixed(1))))}
-              aria-label="Decrease editor text size"
-              title="Decrease editor text size"
-            >
-              <Minus size={13} />
-            </button>
-            <span aria-live="polite">{Math.round(editorScale * 100)}%</span>
-            <button
-              type="button"
-              onClick={() => setEditorScale((scale) => Math.min(1.4, Number((scale + 0.1).toFixed(1))))}
-              aria-label="Increase editor text size"
-              title="Increase editor text size"
-            >
-              <Plus size={13} />
-            </button>
-          </div>
           <button type="button" className="action-btn" onClick={handleSave} title="Save" aria-label="Save Snippet">
             <Save size={18} />
           </button>
           {snippet.id && (
-            <button type="button" className="action-btn delete" onClick={() => onDelete(snippet.id as number)} title="Delete" aria-label="Delete Snippet">
+            <button type="button" className="action-btn delete" disabled={saveStatus === 'saving'} onClick={() => onDelete(snippet.id as number)} title="Delete" aria-label="Delete Snippet">
               <Trash2 size={18} />
             </button>
           )}
@@ -584,6 +593,8 @@ export function SnippetEditor({
         </section>
       )}
 
+      {searchEditor && <FindBar editor={searchEditor} code={codeValue}
+        onChange={(code) => onChange({ ...snippet, code })} onClose={closeSearch} />}
       <div className="code-container">
         <div className="line-gutter" aria-hidden="true">
           {lineNumbers.map((lineNumber) => (
@@ -594,14 +605,16 @@ export function SnippetEditor({
           ref={codeTextareaRef}
           className="code-input"
           aria-label="Code Editor"
-          value={snippet.code}
+          wrap="off"
+          value={codeValue}
           onChange={(e) => onChange({...snippet, code: e.target.value})}
           onBlur={handleBlurSave}
           onScroll={(event) => {
             const container = event.currentTarget.parentElement;
-            const display = container?.querySelector<HTMLElement>('.code-display');
+            const layers = container?.querySelectorAll<HTMLElement>('.code-display, .match-layer');
             const gutter = container?.querySelector<HTMLElement>('.line-gutter');
-            if (display) display.scrollTop = event.currentTarget.scrollTop;
+            const { scrollLeft, scrollTop } = event.currentTarget;
+            layers?.forEach((layer) => layer.scrollTo(scrollLeft, scrollTop));
             if (gutter) gutter.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
           }}
           spellCheck="false"
@@ -618,7 +631,7 @@ export function SnippetEditor({
           }}
           className="code-display"
         >
-          {snippet.code || ' '}
+          {codeValue + '\u200b'}
         </SyntaxHighlighter>
         <nav
           className="code-minimap"
@@ -637,7 +650,7 @@ export function SnippetEditor({
                 onClick={() => jumpToLine(segment.startLine)}
                 aria-label={`Jump to ${lineLabel}`}
                 title={`Jump to ${lineLabel}`}
-                style={{ top: `${((segment.startLine - 1) / editorMetrics.lineCount) * 100}%` }}
+                style={{ top: `${((segment.startLine - 1) / Math.max(1, editorMetrics.lineCount)) * 100}%` }}
               >
                 <span style={{ width: `${segment.width}%` }} />
               </button>
@@ -651,7 +664,25 @@ export function SnippetEditor({
         <span>{snippet.language.toUpperCase()}</span>
         <span>{editorMetrics.lineCount} lines</span>
         <span>{editorMetrics.characterCount} chars</span>
-        <span>Ctrl / Cmd + S</span>
+        <div className="editor-scale-controls" aria-label="Editor text size">
+          <button
+            type="button"
+            onClick={() => setEditorScale((scale) => Math.max(0.8, Number((scale - 0.1).toFixed(1))))}
+            aria-label="Decrease editor text size"
+            title="Decrease editor text size"
+          >
+            <Minus size={13} />
+          </button>
+          <span aria-live="polite">{Math.round(editorScale * 100)}%</span>
+          <button
+            type="button"
+            onClick={() => setEditorScale((scale) => Math.min(1.4, Number((scale + 0.1).toFixed(1))))}
+            aria-label="Increase editor text size"
+            title="Increase editor text size"
+          >
+            <Plus size={13} />
+          </button>
+        </div>
       </footer>
     </section>
   );
