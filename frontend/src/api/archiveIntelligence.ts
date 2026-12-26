@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { API_URL } from './config';
+import { archiveClient } from './config';
 import type { Snippet } from '../App';
 
 export interface ArchiveIntelligenceResult {
@@ -15,7 +14,7 @@ export interface ArchiveIntelligenceResult {
 }
 
 export async function analyzeSnippet(snippet: Snippet) {
-  const response = await axios.post<ArchiveIntelligenceResult>(`${API_URL}/ai/analyze-snippet`, {
+  const response = await archiveClient.post<ArchiveIntelligenceResult>(`/ai/analyze-snippet`, {
     id: snippet.id,
     title: snippet.title,
     code: snippet.code,
