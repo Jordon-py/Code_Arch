@@ -8,7 +8,7 @@ import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
 import { ArchiveMap } from './components/ArchiveMap';
 import { revealCode, type Jump } from './utils/commandSearch';
 import { CommandPalette } from './components/CommandPalette';
-import { archiveClient } from './api/config';
+import { API_URL, archiveClient } from './api/config';
 import { analyzeSnippet } from './api/archiveIntelligence';
 import type { ArchiveIntelligenceResult } from './api/archiveIntelligence';
 import { filterArchive, readNavigation, saveNavigation } from './utils/archiveNavigation';
@@ -23,7 +23,9 @@ import './components/history.css';
 import './components/codeMap.css';
 import './components/welcome.css';
 
-const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
+// A numeric ID from an earlier API can refer to unrelated code on a new host.
+const EARLIER_RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
+const RECOVERY_KEY = EARLIER_RECOVERY_KEY + ':' + API_URL;
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
 const FOCUS_MODE_KEY = 'code-archive.focus-mode.v1';
 const THEME_STORAGE_KEY = 'code-archive.theme.v1';
@@ -63,9 +65,9 @@ function isSnippet(value: unknown): value is Snippet {
     (!('id' in value) || typeof value.id === 'number');
 }
 
-function readRecoveredDrafts(): RecoveredDraft[] {
+function readRecoveredDrafts(key = RECOVERY_KEY): RecoveredDraft[] {
   try {
-    const saved = localStorage.getItem(RECOVERY_KEY);
+    const saved = localStorage.getItem(key);
     if (saved) {
       const parsed: unknown = JSON.parse(saved);
       if (Array.isArray(parsed)) {
@@ -78,16 +80,14 @@ function readRecoveredDrafts(): RecoveredDraft[] {
           typeof entry.savedAt === 'number',
         );
       }
-      localStorage.removeItem(RECOVERY_KEY);
     }
 
+    // Older unscoped drafts are only offered for review. Never autosave them by ID.
+    if (key !== EARLIER_RECOVERY_KEY) return [];
     const legacy = localStorage.getItem(LEGACY_RECOVERY_KEY);
     if (!legacy) return [];
     const parsedLegacy: unknown = JSON.parse(legacy);
-    if (!isSnippet(parsedLegacy)) {
-      localStorage.removeItem(LEGACY_RECOVERY_KEY);
-      return [];
-    }
+    if (!isSnippet(parsedLegacy)) return [];
     return [{ snippet: parsedLegacy, savedAt: 0 }];
   } catch (error) {
     console.error('Unable to recover the local snippet draft', error);
@@ -114,7 +114,6 @@ function writeRecoveredDraft(snippet: Snippet): void {
     );
     drafts.push({ snippet, savedAt: Date.now() });
     localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
-    localStorage.removeItem(LEGACY_RECOVERY_KEY);
   } catch (error) {
     console.error('Unable to preserve the local snippet draft', error);
   }
@@ -128,7 +127,6 @@ function removeRecoveredDraft(snippet: Snippet): void {
     );
     if (drafts.length) localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
     else localStorage.removeItem(RECOVERY_KEY);
-    localStorage.removeItem(LEGACY_RECOVERY_KEY);
   } catch (error) {
     console.error('Unable to clear the recovered snippet draft', error);
   }
@@ -142,7 +140,6 @@ function removeRecoveredDraftsById(ids: number[]): void {
     );
     if (drafts.length) localStorage.setItem(RECOVERY_KEY, JSON.stringify(drafts));
     else localStorage.removeItem(RECOVERY_KEY);
-    localStorage.removeItem(LEGACY_RECOVERY_KEY);
   } catch (error) {
     console.error('Unable to clear deleted snippet recovery data', error);
   }
@@ -646,6 +643,7 @@ function App() {
       )}
       {showBackup && (
         <BackupDialog
+          earlierDrafts={readRecoveredDrafts(EARLIER_RECOVERY_KEY).map(entry => entry.snippet)}
           snippets={activeSnippet && !activeSnippet.id && (activeSnippet.code || activeSnippet.title)
             ? [activeSnippet, ...snippets] : snippets}
           pins={pins}

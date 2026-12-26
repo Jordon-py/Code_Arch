@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const url = 'http://127.0.0.1:4192';
+const recoveryKey = 'code-archive.unsaved-snippets.v1:' + (process.env.QA_API_URL ?? 'https://code-arch-api.vercel.app');
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1',
   '--port', '4192', '--strictPort'], { stdio: 'inherit' });
 const screenshots = process.env.QA_SCREENSHOT_DIR;
@@ -93,7 +94,7 @@ try {
   assert.equal(puts, 1);
   assert.equal(peak, 1);
   assert.equal(rows[0].code, original);
-  assert.equal(await page.evaluate(() => localStorage.getItem('code-archive.unsaved-snippets.v1')), null);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), recoveryKey), null);
   await sizes('studio', true);
   await editor.press('Control+f');
   const find = label('Find in code');
@@ -178,7 +179,7 @@ try {
   assert.equal(rows[1].code, 'retry the right row');
   // Restore into a fresh archive, then import the very same file again.
   rows.length = 0;
-  await page.evaluate(() => localStorage.removeItem('code-archive.unsaved-snippets.v1'));
+  await page.evaluate(key => localStorage.removeItem(key), recoveryKey);
   await page.reload();
   await button('Restore backup').click();
   await choose(json);
