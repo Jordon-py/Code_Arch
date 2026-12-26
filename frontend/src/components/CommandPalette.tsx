@@ -1,117 +1,126 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Code2, Focus, Plus, Search, X } from 'lucide-react';
+// Mount only while open so searches and code previews disappear with the dialog.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Archive, Code2, CornerDownLeft, Focus, Plus, Search, X } from 'lucide-react';
 import type { Snippet } from '../App';
-import { matchesSnippet } from '../utils/snippetSearch';
+import { searchCommands, type Jump } from '../utils/commandSearch';
+import { languageLabel } from '../utils/archiveNavigation';
 
 interface CommandPaletteProps {
-  isOpen: boolean;
   snippets: Snippet[];
+  active: Snippet | null;
   focusMode: boolean;
   onClose: () => void;
-  onSelect: (snippet: Snippet) => void;
+  onSelect: (snippet: Snippet, jump?: Jump) => void;
   onNewSnippet: () => void;
   onShowMap: () => void;
   onToggleFocus: () => void;
 }
 
+const pageSize = 12;
+
 export function CommandPalette({
-  isOpen,
-  snippets,
-  focusMode,
-  onClose,
-  onSelect,
-  onNewSnippet,
-  onShowMap,
-  onToggleFocus,
+  snippets, active, focusMode, onClose, onSelect, onNewSnippet, onShowMap, onToggleFocus,
 }: CommandPaletteProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const matchingSnippets = useMemo(
-    () => snippets.filter((snippet) => matchesSnippet(snippet, query)).slice(0, 8),
-    [query, snippets],
-  );
-  const showActions = !query.trim() || 'new snippet'.includes(query.trim().toLocaleLowerCase()) ||
-    'archive map'.includes(query.trim().toLocaleLowerCase()) ||
-    'focus mode'.includes(query.trim().toLocaleLowerCase());
+  const [limit, setLimit] = useState(pageSize);
+  const [cursor, setCursor] = useState(0);
+  const actions = [
+    { name: 'Create a new snippet', icon: Plus, run: onNewSnippet },
+    { name: 'Explore the archive map', icon: Archive, run: onShowMap },
+    { name: focusMode ? 'Exit focus mode' : 'Enter focus mode', icon: Focus, run: onToggleFocus },
+  ].filter(action => action.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const { results, hint, more } = useMemo(() =>
+    searchCommands(snippets, active, query, limit), [snippets, active, query, limit]);
+  const total = results.length + actions.length;
+  const count = total + Number(more);
+  const index = Math.min(cursor, count - 1);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (isOpen && !dialog.open) {
-      setQuery('');
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
+    const node = dialog.current!;
+    node.showModal();
+    input.current?.focus();
+    return () => node.close();
+  }, []);
+
+  function move(next: number) {
+    const items = dialog.current?.querySelectorAll<HTMLButtonElement>('.command-item');
+    if (next < 0) {
+      input.current?.focus();
+      setCursor(0);
+    } else if (items?.[next]) {
+      setCursor(next);
+      items[next].focus({ preventScroll: true });
+      items[next].scrollIntoView({ block: 'nearest' });
     }
-  }, [isOpen]);
+  }
+
+  function handleKeys(event: KeyboardEvent) {
+    if (event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    const searching = target === input.current;
+    if (!searching && !target.closest('.command-item')) return;
+    if (event.key === 'Enter' && searching) {
+      event.preventDefault();
+      if (!event.repeat && index >= 0) dialog.current?.querySelectorAll<HTMLButtonElement>('.command-item')[index]?.click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      move(event.key === 'ArrowDown' ? (index + 1) % Math.max(count, 1) : searching ? count - 1 : index - 1);
+    } else if (!searching && event.key.length === 1 && event.key !== ' ') {
+      input.current?.focus();
+    }
+  }
 
   return (
-    <dialog
-      className="command-dialog"
-      ref={dialogRef}
-      aria-label="Command palette"
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
-    >
+    <dialog className="command-dialog" ref={dialog} aria-label="Command palette"
+      onKeyDown={handleKeys} onCancel={onClose}
+      onClick={event => { if (event.target === dialog.current) onClose(); }}>
       <div className="command-panel">
         <div className="command-search">
           <Search size={19} aria-hidden="true" />
-          <input
-            autoFocus
-            type="search"
-            aria-label="Search commands and snippets"
-            placeholder="Search commands and snippets…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <button type="button" className="command-close" onClick={onClose} aria-label="Close commands">
-            <X size={17} />
-          </button>
+          <input ref={input} type="text" maxLength={200} aria-label="Search commands and snippets"
+            aria-describedby="command-guide" placeholder="Search code or jump to :line" value={query}
+            onChange={event => {
+              setQuery(event.target.value);
+              setLimit(pageSize);
+              setCursor(0);
+              dialog.current?.querySelector('.command-results')?.scrollTo(0, 0);
+            }} />
+          <button className="command-close" onClick={onClose} aria-label="Close commands"><X size={17} /></button>
         </div>
+        <p id="command-guide">Filter with <kbd>lang:python</kbd> or <kbd>tag:api</kbd> · Jump to <kbd>:42</kbd></p>
         <div className="command-results">
-          {showActions && (
-            <div className="command-group">
-              <span className="command-group-label">Quick actions</span>
-              <button type="button" className="command-item" onClick={onNewSnippet}>
-                <Plus size={16} /><span>Create a new snippet</span>
+          {actions.map(({ name, icon: Icon, run }, position) =>
+            <button className="command-item" key={name} aria-current={index === position}
+              onFocus={() => setCursor(position)} onClick={run}>
+              <Icon size={16} /><span>{name}</span>
+            </button>)}
+          {results.map(({ snippet, jump, excerpt }, i) => {
+            const position = i + actions.length;
+            return (
+              <button key={`${snippet.id ?? 'draft'}-${jump?.line ?? 'name'}`}
+                className="command-item" aria-current={index === position} data-language={snippet.language}
+                onFocus={() => setCursor(position)} onClick={() => onSelect(snippet, jump)}>
+                <Code2 size={16} />
+                <span className="hit-label">
+                  <strong>{snippet.title.trim() || (snippet.id ? 'Untitled snippet' : 'Current draft')}</strong>
+                  {excerpt && <code>{excerpt.prefix}<mark>{excerpt.match}</mark>{excerpt.suffix}</code>}
+                </span>
+                <small>{jump ? 'Line ' + jump.line : languageLabel(snippet.language)}</small>
               </button>
-              <button type="button" className="command-item" onClick={onShowMap}>
-                <Archive size={16} /><span>Explore the archive map</span>
-              </button>
-              <button type="button" className="command-item" onClick={onToggleFocus}>
-                <Focus size={16} /><span>{focusMode ? 'Exit focus mode' : 'Enter focus mode'}</span>
-              </button>
-            </div>
-          )}
-          {matchingSnippets.length > 0 && (
-            <div className="command-group">
-              <span className="command-group-label">Snippets</span>
-              {matchingSnippets.map((snippet, index) => (
-                <button
-                  type="button"
-                  className="command-item"
-                  key={snippet.id ?? `draft-${index}`}
-                  onClick={() => onSelect(snippet)}
-                >
-                  <Code2 size={16} />
-                  <span className="command-snippet-label">
-                    <strong>{snippet.title.trim() || 'Untitled snippet'}</strong>
-                    <small>{snippet.language}</small>
-                  </span>
-                  <kbd>↵</kbd>
-                </button>
-              ))}
-            </div>
-          )}
-          {!showActions && matchingSnippets.length === 0 && (
-            <p className="command-no-results">No commands or snippets found.</p>
-          )}
+            );
+          })}
+          {more && <button className="command-item" aria-current={index === total}
+            onFocus={() => setCursor(total)} onClick={() => {
+              setLimit(value => value + pageSize);
+              requestAnimationFrame(() => move(total));
+            }}>Show more results</button>}
+          {!total && <p className="command-no-results">{hint || 'No matching code, snippets or commands.'}</p>}
         </div>
         <footer className="command-footer">
-          <span>Choose an action or snippet</span>
-          <span><kbd>esc</kbd> close</span>
+          <span role="status">{total}{more && '+'} {total === 1 ? 'result' : 'results'}</span>
+          <span>↑ ↓ navigate <CornerDownLeft size={13} /> open <kbd>Esc</kbd> close</span>
         </footer>
       </div>
     </dialog>

@@ -120,18 +120,14 @@
 /* A single entry point keeps the empty archive free of inactive controls. */
 .app-container:has(.welcome-state) .sidebar { display: none; }
 .welcome-state {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1rem; text-align: center; padding-block: 2rem; position: relative; isolation: isolate;
+  flex: 1; align-items: center; justify-content: center; position: relative; isolation: isolate;
 }
 .welcome-state .brand { position: absolute; top: .35rem; left: .5rem; font-size: 1rem; }
 .welcome-state::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background: radial-gradient(circle, var(--border-subtle) .8px, transparent 1px) center / 21px 21px;
-  mask-image: radial-gradient(ellipse at 50% 32%, black, transparent 62%);
 }
-.archive-art { width: min(32rem, 96%); max-height: 32dvh; color: var(--trim-blue); filter: drop-shadow(0 8px 32px var(--trim-blue-glow)); }
-.welcome-state h1 { font-size: clamp(2rem, 5vw, 4.5rem); line-height: 1.05; letter-spacing: -.065em; }
-.welcome-state h1 span { color: var(--trim-mint); }
+.welcome-state h1 { letter-spacing: -.065em; }
 .welcome-state p { max-width: 38ch; color: var(--text-secondary); line-height: 1.6; font-size: clamp(.95rem, 1.5vw, 1.12rem); }
 .welcome-state small { max-width: 46ch; color: var(--text-muted); line-height: 1.6; font-size: .76rem; }
 .welcome-actions { display: flex; justify-content: center; gap: .65rem; flex-wrap: wrap; margin: .7rem 0 .3rem; }
@@ -198,7 +194,6 @@
   .context-summary-value { font-size: .72rem; }
   .code-container { --inset: 1.35rem 2.6rem 1.35rem 2.85rem; }
   .code-container .line-gutter { width: 2.25rem; padding-inline: .3rem; }
-  .code-minimap { width: 1.8rem; }
   .editor-status-bar { gap: .52rem; font-size: .65rem; }
   .editor-scale-controls { padding: 0; gap: 0; }
   .editor-status-bar > span:nth-child(3) { display: none; }

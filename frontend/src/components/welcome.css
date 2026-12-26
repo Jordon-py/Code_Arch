@@ -1,0 +1,89 @@
+/* The empty archive doubles as a hands-on code map without adding demo records. */
+.welcome-state {
+  display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-content: center;
+  gap: 5%; text-align: start; padding-inline: 6%; padding-block: 5rem; min-height: min-content;
+  background: radial-gradient(ellipse at 76% 49%, var(--ambient-blue), transparent 60%);
+}
+.welcome-state::before {
+  mask-image: radial-gradient(ellipse at 75% 45%, black, transparent 66%);
+}
+.welcome-copy { display: grid; gap: 1rem; justify-items: start; }
+.welcome-copy h1 { font-size: clamp(3rem, 6.3vw, 6.8rem); font-weight: 700; line-height: .98; }
+.welcome-copy h1 span {
+  display: block; color: transparent; padding-bottom: .1em;
+  background: linear-gradient(110deg, var(--trim-mint), var(--trim-blue)); background-clip: text;
+}
+.welcome-copy small { color: var(--text-secondary); }
+.welcome-copy .welcome-actions { justify-content: start; }
+.map-example {
+  position: relative; isolation: isolate; width: min(100%, 40rem); justify-self: center;
+  container-type: inline-size; --bloom: color-mix(in lch, var(--trim-blue) 26%, transparent);
+}
+.map-example::before, .map-example::after {
+  content: ''; position: absolute; inset: 0; border-radius: 1.4rem; z-index: -1;
+  border: 1px solid var(--bloom);
+  background: linear-gradient(150deg, var(--bloom), var(--bg-secondary) 55%, var(--ambient-blue));
+  transform: rotate(-5deg) translate(-2%, -5%);
+  box-shadow: 0 0 64px var(--bloom);
+}
+.map-example::after {
+  transform: rotate(4deg) translate(3%, 3%);
+  background: linear-gradient(210deg, color-mix(in lch, var(--trim-mint) 20%, transparent), transparent 52%);
+  border-color: color-mix(in lch, var(--trim-mint) 34%, transparent);
+  box-shadow: 0 34px 50px lch(0% 0 0 / .25);
+}
+.demo-panel {
+  border-radius: 4cqw; background: linear-gradient(135deg, var(--ambient-blue), transparent), var(--bg-primary);
+  border: 1px solid color-mix(in lch, var(--trim-mint) 42%, transparent);
+  box-shadow: inset 0 1px var(--border-subtle), 0 18px 50px lch(0% 0 0 / .45);
+  overflow: hidden; color: var(--text-secondary);
+}
+.demo-panel header, .demo-panel figcaption, .demo-panel header span {
+  display: flex; align-items: center; gap: 1.5cqw;
+}
+.demo-panel header, .demo-panel figcaption {
+  font: 550 clamp(.68rem, 2.45cqw, .9rem) var(--font-mono); padding: 3cqw 4cqw;
+  background: var(--surface-soft); border-bottom: 1px solid var(--border-subtle);
+}
+.demo-panel header span { margin-left: auto; color: var(--trim-mint); }
+.demo-panel figcaption { gap: 3cqw; border-top: 1px solid var(--border-subtle); border-bottom: none; font-family: var(--font-body); }
+.demo-panel figcaption span { font-family: var(--font-mono); color: var(--ink); }
+.demo-panel input { flex: 1; min-width: 0; cursor: pointer; accent-color: var(--trim-mint); }
+.demo-source { margin-block: 4cqw; position: relative; }
+.demo-row {
+  width: 100%; display: flex; align-items: center; padding: 0 0 0 3cqw;
+  cursor: pointer; height: 6.2cqw; border: none; background: none; color: var(--text-primary);
+  font: 400 2.8cqw var(--font-mono); text-align: start;
+}
+.demo-row span { width: 5cqw; color: var(--text-muted); }
+.demo-row[aria-pressed="true"] span { color: var(--trim-mint); }
+.demo-row code { font: inherit; white-space: pre; }
+.demo-row b { color: var(--ink); font-weight: 550; }
+.demo-row b:nth-child(even) { color: var(--trim-mint); }
+.demo-source .detail-profile { position: absolute; top: 0; right: 4%; height: 100%; width: 20%; pointer-events: none; }
+.demo-source .detail-profile i, .demo-trace { transition: top .18s ease-out; }
+.demo-trace {
+  pointer-events: none; position: absolute; width: 100%; height: 12.5%;
+  border-left: 3px solid var(--trim-mint); background: linear-gradient(90deg, var(--bloom), transparent);
+}
+@media (max-width: 1000px) {
+  .welcome-state { grid-template-columns: 1fr; justify-items: center; gap: 2.3rem; padding: 4.5rem 3% 2.75rem; }
+  .welcome-copy { justify-items: center; text-align: center; gap: .7rem; }
+  .welcome-copy h1 { font-size: clamp(2rem, 7.5vw, 3.6rem); }
+  .welcome-copy h1 span { display: inline; }
+  .welcome-copy p { font-size: .96rem; }
+  .welcome-copy .welcome-actions { justify-content: center; display: flex; margin: .25rem 0; }
+  .map-example { width: min(92%, 29rem); }
+  .demo-row { min-height: 25px; }
+  .demo-panel figcaption { min-height: 2.65rem; }
+}
+@media (max-width: 480px) {
+  .welcome-copy .welcome-actions { display: grid; }
+  .demo-panel header, .demo-panel figcaption { font-size: clamp(.61rem, 3.4cqw, .76rem); }
+  .demo-row { font-size: 3.35cqw; }
+  .demo-source .detail-profile { width: 11%; }
+  .welcome-state { gap: 1.9rem; padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-source .detail-profile i, .demo-trace { transition: none; }
+}

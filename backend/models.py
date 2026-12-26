@@ -99,3 +99,36 @@ class SnippetAnalysisResponse(SQLModel):
     improved_code: str | None = None
     duplicate_hint: str | None = None
     source: str = "ollama"
+
+
+class SnippetRevision(SnippetBase, table=True):
+    """One complete opt-in snapshot. Ownership is inherited through the parent snippet."""
+
+    __tablename__ = "snippet_revision"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: int | None = Field(default=None, primary_key=True)
+    snippet_id: int = Field(foreign_key="snippet.id", ondelete="CASCADE", index=True)
+    saved_at: datetime = Field(default_factory=utc_now)
+    kind: str
+    lines: int
+
+
+class RevisionSummary(SQLModel):
+    """List versions without downloading every stored copy of the source."""
+
+    id: int
+    saved_at: datetime
+    kind: str
+    lines: int
+
+
+class RevisionList(SQLModel):
+    current: SnippetRead
+    versions: list[RevisionSummary]
+
+
+class ExpectedVersion(SQLModel):
+    """Reject destructive changes when a different tab has saved a newer version."""
+
+    expected_head: int

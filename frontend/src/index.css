@@ -1135,7 +1135,8 @@ textarea:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    /* Even sub-frame transitions can hold a dialog at its loading width for a paint. */
+    transition-duration: 0s !important;
   }
 }
 
@@ -1768,51 +1769,6 @@ textarea:focus-visible {
   font-size: var(--editor-font-size, 0.9rem) !important;
 }
 
-.code-minimap {
-  position: absolute;
-  z-index: 26;
-  inset: 0.65rem 0.45rem 0.65rem auto;
-  width: 3.15rem;
-  border-left: 1px solid var(--border-subtle);
-  background: lch(10% 5 260 / 0.52);
-}
-
-.minimap-segment {
-  position: absolute;
-  left: 0.42rem;
-  display: flex;
-  align-items: center;
-  width: calc(100% - 0.8rem);
-  height: 12px;
-  transform: translateY(-5px);
-  border: 0;
-  border-radius: 2px;
-  padding: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.minimap-segment span {
-  display: block;
-  height: 2px;
-  border-radius: inherit;
-  background: lch(74% 40 252 / 0.26);
-  transition: background-color 140ms ease, filter 140ms ease;
-}
-
-.minimap-segment.populated span {
-  background: linear-gradient(90deg, var(--trim-blue), var(--trim-mint));
-  filter: saturate(0.74);
-  opacity: 0.72;
-}
-
-.minimap-segment:hover span,
-.minimap-segment:focus-visible span {
-  background: var(--trim-orange);
-  filter: drop-shadow(0 0 4px var(--trim-orange-glow));
-  opacity: 1;
-}
-
 .copy-feedback {
   align-self: flex-end;
   margin-top: -0.5rem;
@@ -1874,11 +1830,6 @@ textarea:focus-visible {
 
   .context-fields {
     grid-template-columns: 1fr;
-  }
-
-  .code-minimap {
-    width: 2.5rem;
-    right: 0.3rem;
   }
 
   .code-input,
@@ -2041,14 +1992,6 @@ textarea:focus-visible {
 .code-container::before {
   height: 1px;
   background: linear-gradient(90deg, transparent, lch(100% 0 0 / 0.33), var(--trim-blue-glow), transparent);
-}
-
-.code-minimap {
-  border-left-color: lch(100% 0 0 / 0.11);
-  border-radius: 0 12px 12px 0;
-  bottom: auto;
-  max-height: calc(100% - 1.3rem);
-  background: linear-gradient(90deg, transparent, lch(100% 0 0 / 0.025));
 }
 
 .map-lane {
@@ -2419,14 +2362,6 @@ body::before {
     linear-gradient(90deg, lch(5% 3 265 / 0.97), lch(5% 3 265 / 0.74)),
     radial-gradient(ellipse at 0% 0%, lch(72% 48 252 / 0.1), transparent 70%);
   color: lch(76% 7 260 / 0.62);
-}
-
-.code-minimap {
-  border-left-color: lch(100% 0 0 / 0.15);
-  background:
-    linear-gradient(90deg, lch(0% 0 0 / 0.02), lch(100% 0 0 / 0.045)),
-    lch(5% 3 265 / 0.62);
-  box-shadow: inset 1px 0 0 lch(100% 0 0 / 0.035);
 }
 
 .editor-status-bar {

@@ -7,6 +7,7 @@ import {
   CircleCheck,
   Copy,
   CopyPlus,
+  History,
   LoaderCircle,
   Minus,
   Plus,
@@ -21,8 +22,16 @@ import {
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import type { ArchiveIntelligenceResult } from '../api/archiveIntelligence';
 import type { SaveStatus } from '../App';
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python';
+import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript';
+import { CodeMap } from './CodeMap';
+import { revealCode } from '../utils/commandSearch';
 import { FindBar } from './FindBar';
 import { inspectCode } from '../utils/codeHealth';
+
+// Prism Light includes JavaScript, CSS and markup. Register the additional archive languages.
+SyntaxHighlighter.registerLanguage('python', python);
+SyntaxHighlighter.registerLanguage('typescript', typescript);
 
 interface Snippet {
   id?: number;
@@ -39,6 +48,7 @@ interface SnippetEditorProps {
   onDuplicate: (snippet: Snippet) => void;
   onSave: (snippet: Snippet) => void;
   onDelete: (id: number) => void;
+  onHistory: () => void;
   saveStatus: SaveStatus;
   onAnalyze: (snippet: Snippet) => Promise<ArchiveIntelligenceResult>;
 }
@@ -126,6 +136,7 @@ export function SnippetEditor({
   onDuplicate,
   onSave,
   onDelete,
+  onHistory,
   saveStatus,
   onAnalyze,
 }: SnippetEditorProps) {
@@ -162,35 +173,7 @@ export function SnippetEditor({
     () => inspectCode(codeValue, snippet?.language ?? ''),
     [codeValue, snippet?.language],
   );
-  const lineNumbers = useMemo(
-    () => Array.from({ length: Math.max(editorMetrics.lineCount, 1) }, (_, index) => index + 1),
-    [editorMetrics.lineCount],
-  );
-  const lineStarts = useMemo(() => {
-    const starts = [0];
-    for (let index = 0; index < codeValue.length; index += 1) {
-      if (codeValue[index] === '\r' || codeValue[index] === '\n') {
-        if (codeValue[index] === '\r' && codeValue[index + 1] === '\n') index += 1;
-        starts.push(index + 1);
-      }
-    }
-    return starts;
-  }, [codeValue]);
-  const minimapSegments = useMemo(() => {
-    const lines = codeValue.split(/\r\n|\r|\n/);
-    const stride = Math.max(1, Math.ceil(lines.length / 80));
-    return Array.from({ length: Math.ceil(lines.length / stride) }, (_, index) => {
-      const start = index * stride;
-      const segmentLines = lines.slice(start, start + stride);
-      const maxLength = Math.max(...segmentLines.map((line) => Math.min(line.length, 100)), 0);
-      return {
-        startLine: start + 1,
-        endLine: Math.min(start + stride, lines.length),
-        width: Math.max(5, maxLength),
-        hasCode: segmentLines.some((line) => line.trim()),
-      };
-    });
-  }, [codeValue]);
+  const [position, setPosition] = useState<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     try {
@@ -213,7 +196,7 @@ export function SnippetEditor({
   };
 
   const handleEditorShortcut = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || (event.target as HTMLElement).closest('dialog')) return;
     if (event.key === 'Escape' && searchEditor) {
       event.preventDefault();
       closeSearch();
@@ -263,11 +246,7 @@ export function SnippetEditor({
   const jumpToLine = (line: number) => {
     const editor = codeTextareaRef.current;
     if (!editor) return;
-    const offset = lineStarts[line - 1] ?? codeValue.length;
-    const lineHeight = Number.parseFloat(window.getComputedStyle(editor).lineHeight) || 24;
-    editor.focus();
-    editor.setSelectionRange(offset, offset);
-    editor.scrollTop = Math.max(0, (line - 1) * lineHeight - editor.clientHeight * 0.35);
+    revealCode(editor, { line, length: 0 });
   };
 
   const handleAnalyze = async () => {
@@ -595,12 +574,7 @@ export function SnippetEditor({
 
       {searchEditor && <FindBar editor={searchEditor} code={codeValue}
         onChange={(code) => onChange({ ...snippet, code })} onClose={closeSearch} />}
-      <div className="code-container">
-        <div className="line-gutter" aria-hidden="true">
-          {lineNumbers.map((lineNumber) => (
-            <span key={lineNumber}>{lineNumber}</span>
-          ))}
-        </div>
+      <div className="code-container" data-language={snippet.language}>
         <textarea
           ref={codeTextareaRef}
           className="code-input"
@@ -612,15 +586,13 @@ export function SnippetEditor({
           onScroll={(event) => {
             const container = event.currentTarget.parentElement;
             const layers = container?.querySelectorAll<HTMLElement>('.code-display, .match-layer');
-            const gutter = container?.querySelector<HTMLElement>('.line-gutter');
             const { scrollLeft, scrollTop } = event.currentTarget;
             layers?.forEach((layer) => layer.scrollTo(scrollLeft, scrollTop));
-            if (gutter) gutter.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
           }}
           spellCheck="false"
         />
         <SyntaxHighlighter
-          language={snippet.language}
+          language={codeValue.length > 80000 ? "text" : snippet.language}
           style={premiumSyntaxTheme}
           customStyle={{
             margin: 0,
@@ -633,30 +605,9 @@ export function SnippetEditor({
         >
           {codeValue + '\u200b'}
         </SyntaxHighlighter>
-        <nav
-          className="code-minimap"
-          aria-label="Code map"
-          style={{ height: `${Math.max(28, Math.min(editorMetrics.lineCount * 6, 480))}px` }}
-        >
-          {minimapSegments.map((segment) => {
-            const lineLabel = segment.startLine === segment.endLine
-              ? `line ${segment.startLine}`
-              : `lines ${segment.startLine} to ${segment.endLine}`;
-            return (
-              <button
-                type="button"
-                key={segment.startLine}
-                className={`minimap-segment${segment.hasCode ? ' populated' : ''}`}
-                onClick={() => jumpToLine(segment.startLine)}
-                aria-label={`Jump to ${lineLabel}`}
-                title={`Jump to ${lineLabel}`}
-                style={{ top: `${((segment.startLine - 1) / Math.max(1, editorMetrics.lineCount)) * 100}%` }}
-              >
-                <span style={{ width: `${segment.width}%` }} />
-              </button>
-            );
-          })}
-        </nav>
+        {/* Mount after the textarea so its ref is ready for the first layout measurement. */}
+        <CodeMap editor={codeTextareaRef} position={position} fontSize={editorFontSize}
+          code={codeValue} findings={codeHealthFindings} />
       </div>
 
       {copyFeedback && <span className="copy-feedback" role="status">{copyFeedback}</span>}
@@ -664,6 +615,11 @@ export function SnippetEditor({
         <span>{snippet.language.toUpperCase()}</span>
         <span>{editorMetrics.lineCount} lines</span>
         <span>{editorMetrics.characterCount} chars</span>
+        <span className="caret-location" ref={setPosition} />
+        <button className="history-trigger" type="button" onClick={onHistory} disabled={!snippet.id}
+          aria-label="Version history" title={snippet.id ? 'Compare and restore saved versions' : 'Save a snippet to start history'}>
+          <History size={15} /> History
+        </button>
         <div className="editor-scale-controls" aria-label="Editor text size">
           <button
             type="button"
