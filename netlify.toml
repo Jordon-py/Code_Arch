@@ -1,6 +1,12 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
-# Only PR previews use this override. Vite writes the SPA inside the frontend package.
-[context.deploy-preview]
-  command = "npm --prefix frontend ci && npm --prefix frontend run build"
-  publish = "frontend/dist"
+# The legacy hostname only forwards visitors. No application code is built here.
+[build]
+  command = "echo 'Code_Arch moved to Vercel'"
+  publish = "migration"
+
+[[redirects]]
+  from = "/*"
+  to = "https://codearch-blue.vercel.app/:splat"
+  status = 301
+  force = true

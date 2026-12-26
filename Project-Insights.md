@@ -82,3 +82,7 @@ definitions are checked into this repository.
 - The frontend uses VITE_API_BASE_URL if configured. Otherwise production connects to the standalone Code_Arch API. Set CORS_ALLOW_ORIGINS on the API for additional approved frontend origins. Archive ownership is a random browser capability. Each origin/browser has a different archive. Clearing site data loses access. There is no account recovery or cross-device sign-in. Existing SQLite data is not imported. Never paste a database secret into client configuration.
 - Local API tests use a disposable database. Run python -m unittest backend.test_archive with backend dependencies and httpx installed. The frontend checks are npm run qa:regression and, after npm run build, node qa-orbit.mjs from frontend. QA_CHROMIUM_PATH optionally selects a local Chromium executable.
 - The 3D view groups consecutive lines into up to 96 sectors. Height tracks maximum trimmed line length, radius tracks leading whitespace, and the highlighted sector links to its first line. Snippets are no longer executed. The 2D fallback retains navigation when graphics are unavailable.
+
+## Hosting
+
+The Vercel project codearch serves https://codearch-blue.vercel.app from the repository root. Its sibling code-arch-api serves https://code-arch-api.vercel.app and uses Neon project patient-cake-82777810. Keep DATABASE_URL exclusively on the API. Netlify's codearc-hive site publishes a redirect only. A browser key is origin-specific, so a Netlify key does not transfer to Vercel.
