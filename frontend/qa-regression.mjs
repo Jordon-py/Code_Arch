@@ -42,7 +42,7 @@ async function waitForApp() {
 async function main() {
   try {
     await waitForApp();
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROMIUM_PATH });
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: appUrl });
     const page = await context.newPage();
@@ -239,6 +239,95 @@ async function main() {
     assert.doesNotMatch(await healthPanel.innerText(), /Console debug output/);
     await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
 
+    // A mixed archive exercises shared ordering, keyboard selection and local preferences.
+    snippets = [
+      { id: 21, title: 'Retry with backoff', language: 'javascript', code: 'async function retry(fn) {\n  return await fn();\n}' },
+      { id: 22, title: 'Rolling average', language: 'python', code: 'def average(data):\n    return sum(data) / len(data)', tags: 'forecast' },
+      { id: 23, title: 'Grid layout', language: 'css', code: '.grid {\n  display: grid;\n  gap: 1rem;\n}' },
+      { id: 24, title: 'Accessible form', language: 'html', code: '<form>\n  <label>Name <input></label>\n</form>' },
+      { id: 25, title: 'Clean data', language: 'python', code: 'values = [x for x in data if x]' },
+    ];
+    const navKey = 'code-archive.navigation.v1:' + apiUrl;
+    await page.evaluate((key) => localStorage.setItem(key, '{bad json'), navKey);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await title.waitFor();
+    const search = page.getByLabel('Search snippets');
+    const language = page.getByLabel('Filter by language');
+    const pinned = page.getByRole('button', { name: /^Pinned / });
+    const pin = page.getByRole('button', { name: 'Pin Rolling average', exact: true });
+    const items = page.locator('.snippet-item');
+    await pin.click();
+    assert.equal(await title.inputValue(), 'Retry with backoff');
+    assert.match(await items.first().innerText(), /Rolling average/);
+    await page.getByRole('button', { name: 'Focus', exact: true }).click();
+    await page.keyboard.press('/');
+    await search.waitFor();
+    await page.waitForFunction(() => document.activeElement?.classList.contains('search-bar'));
+    await search.press('ArrowDown');
+    assert.equal(await items.first().evaluate((el) => el === document.activeElement), true);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.classList.contains('code-input'));
+    assert.equal(await title.inputValue(), 'Rolling average');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Rolling average');
+    assert.equal(await pin.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), navKey),
+      { last: 22, pins: [22] });
+
+    await page.getByRole('button', { name: 'Archive map', exact: true }).click();
+    const ring = page.locator('.atlas-ring [data-language]');
+    assert.equal(await ring.count(), 4);
+    if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, 'atlas.png'), fullPage: true });
+    const python = page.locator('.atlas-legend button[data-language="python"]');
+    await python.click();
+    assert.equal(await language.inputValue(), 'python');
+    assert.equal(await items.count(), 2);
+    await pinned.click();
+    await search.fill('forecast');
+    assert.equal(await items.count(), 1);
+    assert.equal(await page.locator('.map-node').count(), 1);
+    assert.equal(await ring.first().getAttribute('stroke-dasharray'), '100 100');
+    await language.selectOption('css');
+    assert.equal(await items.count(), 0);
+    assert.equal(await ring.count(), 0);
+    assert.match(await page.locator('.workspace-context').innerText(), /0 of 5/);
+    await search.press('Escape');
+    assert.equal(await items.count(), 5);
+    await search.fill('Clean data');
+    await search.press('Enter');
+    assert.equal(await title.inputValue(), 'Clean data');
+    await page.getByRole('button', { name: 'Reset filters' }).click();
+    await pinned.click();
+    await pin.click();
+    assert.equal(await items.count(), 0);
+    assert.equal(await search.evaluate((el) => el === document.activeElement), true);
+    await search.press('Escape');
+
+    // Removed IDs cannot leave ghost pins, and a recovered draft wins over last opened.
+    await page.evaluate(({ key, draft }) => {
+      localStorage.setItem(key, JSON.stringify({ last: 23, pins: [999, 'bad'] }));
+      localStorage.setItem('code-archive.unsaved-snippets.v1',
+        JSON.stringify([{ snippet: draft, savedAt: Date.now() }]));
+    }, { key: navKey, draft: { ...snippets[1], title: 'Recovered average' } });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Recovered average');
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 });
+    assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), navKey),
+      { last: 22, pins: [] });
+    snippets = snippets.filter((item) => item.id !== 22);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Retry with backoff');
+    await page.getByRole('button', { name: 'Archive map', exact: true }).click();
+    for (const width of [768, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.ok(await page.locator('.atlas-ring').isVisible());
+      if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, 'atlas-' + width + '.png'), fullPage: true });
+    }
+
     // Empty and failed archive states provide an explicit next action and retry path.
     snippets = [];
     await page.evaluate(() => localStorage.removeItem('code-archive.unsaved-snippets.v1'));
@@ -286,7 +375,7 @@ async function main() {
       await page.screenshot({ path: path.join(screenshotDir, 'codearch-mobile.png'), fullPage: true });
     }
 
-    console.log('Passed: command navigation, full-text search, autosave/recovery, focus/theme persistence, black glass material, contextual metadata, copy shortcut, snippet duplication, local code health inspection, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
+    console.log('Passed: pins, resume, filters, keyboard browsing, snippet cards, atlas chart, command navigation, full-text search, autosave/recovery, focus/theme persistence, black glass material, contextual metadata, copy shortcut, snippet duplication, local code health inspection, editor scaling/code map, recovery states, responsive layout, and reduced motion.');
     await context.close();
   } finally {
     if (browser) await browser.close();

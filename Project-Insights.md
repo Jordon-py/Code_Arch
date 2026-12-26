@@ -67,3 +67,11 @@ definitions are checked into this repository.
   persist locally; the editor's code map provides direct line navigation.
 - Midnight now uses the near-black liquid-glass surface system, with layered
   transparency and specular edges that retain contrast on mobile.
+
+## Archive navigation and visual browsing
+
+- `App.tsx` shares one filtered list between Sidebar, the result count and ArchiveMap. The command palette still searches the whole archive.
+- `archiveNavigation.ts` keeps only pinned IDs and the last opened saved ID in a browser preference scoped to the API URL. Successful loads drop missing pins. Recovered drafts take precedence. Browsers with unavailable storage can still use in-memory navigation.
+- Press `/` to reveal search, use the arrow keys to browse, press Enter to open and Escape to reset. Language and pin filters combine with the existing full-text search.
+- `SnippetCard.tsx` samples line lengths for its miniature bar chart. The map ring counts visible snippets by language. Pick a language in the legend to filter and select it again to clear the language filter.
+- These controls add no dependencies, API routes or database writes. Browser regression coverage uses a mocked API and accepts an optional `QA_CHROMIUM_PATH` executable.

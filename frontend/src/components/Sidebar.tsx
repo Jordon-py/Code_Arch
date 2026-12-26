@@ -1,10 +1,20 @@
-import { ArchiveX, Plus, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+// Sidebar browsing shares one ordered result set with the map and workspace count.
+import { ArchiveX, Pin, Plus, Search, X } from 'lucide-react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Snippet } from '../App';
-import { matchesSnippet } from '../utils/snippetSearch';
+import { languageLabel, languageOf } from '../utils/archiveNavigation';
+import { SnippetCard } from './SnippetCard';
 
 interface SidebarProps {
   snippets: Snippet[];
+  filteredSnippets: Snippet[];
+  pins: Set<number>;
+  onTogglePin: (id: number) => void;
+  pinnedOnly: boolean;
+  onPinnedOnlyChange: (value: boolean) => void;
+  language: string;
+  onLanguageChange: (value: string) => void;
+  onReset?: () => void;
   activeSnippet: Snippet | null;
   onSelect: (snippet: Snippet) => void;
   onNewSnippet: () => void;
@@ -14,7 +24,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ 
-  snippets, 
+  snippets, filteredSnippets, pins, onTogglePin, pinnedOnly, onPinnedOnlyChange,
+  language, onLanguageChange, onReset,
   activeSnippet, 
   onSelect, 
   onNewSnippet, 
@@ -30,19 +41,45 @@ export function Sidebar({
     [snippets],
   );
   const emptyDraftIds = emptyDrafts.map((snippet) => snippet.id as number);
-  const filteredSnippets = snippets.filter((snippet) => matchesSnippet(snippet, searchQuery)).sort((first, second) => {
-    const firstScore = Number(Boolean(first.title.trim())) + Number(Boolean(first.code.trim()));
-    const secondScore = Number(Boolean(second.title.trim())) + Number(Boolean(second.code.trim()));
-    return secondScore - firstScore;
-  });
+  const search = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const languages = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of snippets) {
+      const name = languageOf(item);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [...counts].sort(([a], [b]) => a.localeCompare(b));
+  }, [snippets]);
 
-  const getDisplayTitle = (snippet: Snippet) => {
-    if (snippet.title.trim()) return snippet.title;
-    return snippet.code.trim() ? 'Untitled snippet' : 'Untitled draft';
+  // Native button focus makes Enter, Space, Tab and screen reader feedback work together.
+  const navigate = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as HTMLElement;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onReset?.();
+      search.current?.focus();
+      return;
+    }
+    if (target.closest('.pin-toggle')) return;
+    if (!['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) return;
+    const items = Array.from(results.current?.querySelectorAll<HTMLButtonElement>('.snippet-item') ?? []);
+    if (!items.length) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (event.repeat) return;
+      (target === search.current ? items[0] : target).click();
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('.code-input')?.focus());
+    } else {
+      event.preventDefault();
+      const index = items.findIndex((item) => item === target);
+      const next = event.key === 'ArrowDown' ? index + 1 : index < 0 ? items.length - 1 : index - 1;
+      if (next < 0 || next >= items.length) search.current?.focus();
+      else items[next].focus();
+    }
   };
 
-  const getLineCount = (snippet: Snippet) =>
-    snippet.code.trim() ? snippet.code.split(/\r\n|\r|\n/).length : 0;
   const meaningfulSnippetCount = snippets.length - emptyDrafts.length;
 
   const handleDraftReviewToggle = () => {
@@ -77,22 +114,44 @@ export function Sidebar({
         <Plus size={18} /> New Snippet
       </button>
 
-      <div className="search-container" style={{ position: 'relative' }}>
-        <Search
-          size={16}
-          color="var(--text-muted)"
-          style={{ position: 'absolute', left: '10px', top: '12px' }}
-        />
-        <input
-          type="text"
-          className="search-bar"
-          placeholder="Search snippets..."
-          aria-label="Search snippets"
-          aria-keyshortcuts="/"
-          value={searchQuery}
-          onChange={(event) => onSearchChange(event.target.value)}
-          style={{ paddingLeft: '36px' }}
-        />
+      <div className="archive-tools">
+        <div className="search-container">
+          <Search size={16} aria-hidden="true" />
+          <input
+            ref={search}
+            type="text"
+            className="search-bar"
+            placeholder="Search snippets…"
+            aria-label="Search snippets"
+            aria-keyshortcuts="/"
+            aria-describedby="search-help"
+            value={searchQuery}
+            onKeyDown={navigate}
+            onChange={(event) => onSearchChange(event.target.value)}
+          />
+          {onReset ? (
+            <button type="button" className="reset-filters" title="Reset filters (Esc)"
+              aria-label="Reset filters" onClick={() => { onReset(); search.current?.focus(); }}>
+              <X size={16} />
+            </button>
+          ) : <kbd aria-hidden="true">/</kbd>}
+        </div>
+        <span id="search-help" className="archive-sr">Use arrows to browse, Enter to open and Escape to reset filters.</span>
+        <div className="archive-filters">
+          <select aria-label="Filter by language" value={language}
+            onChange={(event) => onLanguageChange(event.target.value)}>
+            <option value="">All languages</option>
+            {language && !languages.some(([name]) => name === language) && (
+              <option value={language}>{languageLabel(language)} (0)</option>
+            )}
+            {languages.map(([name, count]) => (
+              <option key={name} value={name}>{languageLabel(name)} ({count})</option>
+            ))}
+          </select>
+          <button type="button" aria-pressed={pinnedOnly} onClick={() => onPinnedOnlyChange(!pinnedOnly)}>
+            <Pin size={14} aria-hidden="true" /> Pinned {pins.size}
+          </button>
+        </div>
       </div>
 
       {emptyDrafts.length > 0 && (
@@ -124,25 +183,25 @@ export function Sidebar({
         </section>
       )}
 
-      <div className="snippet-list">
+      <div className="snippet-list" ref={results} onKeyDown={navigate}>
         {filteredSnippets.length === 0 && (
           <p className="snippet-list-empty">
-            {snippets.length ? 'No snippets match this search.' : 'Your saved snippets will appear here.'}
+            {!snippets.length ? 'Your saved snippets will appear here.' :
+              pinnedOnly && !pins.size ? 'No pins yet. Turn off Pinned and use a pin beside a snippet.' :
+                'No matches. Reset filters with × or Esc.'}
           </p>
         )}
         {filteredSnippets.map((snippet, index) => (
-          <button
-            key={snippet.id ?? index}
-            type="button"
-            className={`snippet-item ${activeSnippet?.id === snippet.id ? 'active' : ''}`}
-            onClick={() => onSelect(snippet)}
-          >
-            <span className="snippet-title">{getDisplayTitle(snippet)}</span>
-            <span className="snippet-meta">
-              <span className="language-tag">{snippet.language}</span>
-              <span>{getLineCount(snippet)} lines</span>
-            </span>
-          </button>
+          <SnippetCard key={snippet.id ?? index} snippet={snippet}
+            active={activeSnippet?.id === snippet.id}
+            pinned={snippet.id != null && pins.has(snippet.id)}
+            onOpen={() => onSelect(snippet)}
+            onPin={() => {
+              if (snippet.id == null) return;
+              if (pinnedOnly) search.current?.focus();
+              onTogglePin(snippet.id);
+            }}
+          />
         ))}
       </div>
     </aside>
