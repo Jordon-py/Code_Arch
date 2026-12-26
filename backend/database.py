@@ -1,58 +1,58 @@
-"""Database setup for the Code_Archive FastAPI backend.
-
-Responsibilities:
-- Build a SQLite URL next to this backend code.
-- Create a reusable SQLModel engine.
-- Create tables at application startup.
-- Yield one session per request through FastAPI dependency injection.
-
-This file stays intentionally small: route logic belongs in ``main.py`` and data
-shape definitions belong in ``models.py``.
-"""
-
+"""Use PostgreSQL in the cloud and preserve the existing SQLite archive locally."""
+import os
+import re
 from pathlib import Path
 
-# Importing models registers SQLModel table metadata before create_all() runs.
-from backend import models  # noqa: F401
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel, Session, create_engine
 
-sqlite_file_name = Path(__file__).resolve().parent / "database.db"
-sqlite_url = f"sqlite:///{sqlite_file_name.as_posix()}"
+from backend import models  # noqa: F401
 
-engine = create_engine(
-    sqlite_url,
-    echo=False,
-    connect_args={"check_same_thread": False},
-)
+def postgres_url(raw: str):
+    """Accept the URL, a dotenv assignment or the quoted URL copied from Neon psql."""
+    match = re.search(r"""postgres(?:ql)?(?:\+psycopg)?://[^'\s"<>]+""", raw)
+    if not match:
+        return None
+    try:
+        parsed = make_url(match.group())
+    except (ValueError, ArgumentError):
+        return None
+    if not (parsed.username and parsed.password and parsed.host and parsed.database):
+        return None
+    return parsed
 
 
-def create_db_and_tables() -> None:
-    """Create database tables declared with SQLModel ``table=True``."""
+url = os.environ.get("DATABASE_URL", "").strip()
+hosted = bool(os.getenv("VERCEL")) or bool(url)
+parsed = postgres_url(url)
+if parsed:
+    # Avoid accumulating idle connections across serverless instances.
+    engine = create_engine(parsed.set(drivername="postgresql+psycopg"), poolclass=NullPool,
+                           connect_args={"connect_timeout": 8}, hide_parameters=True)
+elif hosted:
+    engine = None
+else:
+    path = Path(__file__).with_name("database.db")
+    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+
+
+def create_db_and_tables():
+    """Cloud schema is provisioned before deploying. Local legacy records stay local."""
+    if hosted:
+        return
     SQLModel.metadata.create_all(engine)
-    ensure_schema_columns()
-
-
-def ensure_schema_columns() -> None:
-    """Apply tiny non-destructive SQLite migrations for older local databases."""
-    with engine.begin() as connection:
-        table_exists = connection.exec_driver_sql(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='snippet'"
-        ).first()
-        if not table_exists:
-            return
-
-        columns = {
-            row[1]
-            for row in connection.exec_driver_sql("PRAGMA table_info(snippet)").fetchall()
-        }
-
-        # EDUCATIONAL NOTE 2: SQLite's ALTER TABLE can safely add missing columns,
-        # but it cannot easily change existing column types without a real migration tool.
-        if "tags" not in columns:
-            connection.exec_driver_sql("ALTER TABLE snippet ADD COLUMN tags VARCHAR")
+    with engine.begin() as conn:
+        columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(snippet)")}
+        for column in ("tags", "owner_digest"):
+            if column not in columns:
+                conn.exec_driver_sql(f"ALTER TABLE snippet ADD COLUMN {column} VARCHAR")
 
 
 def get_session():
-    """FastAPI dependency that gives each request its own database session."""
+    from fastapi import HTTPException
+    if engine is None:
+        raise HTTPException(503, "Database configuration required")
     with Session(engine) as session:
         yield session

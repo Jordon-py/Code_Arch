@@ -1,5 +1,5 @@
 import { Suspense, lazy, type CSSProperties } from 'react';
-import type { Snippet } from './SnippetRunner3D';
+import type { Snippet } from '../App';
 
 const SnippetRunner3D = lazy(() =>
   import('./SnippetRunner3D').then((module) => ({
@@ -9,6 +9,7 @@ const SnippetRunner3D = lazy(() =>
 
 interface LazySnippetRunner3DProps {
   snippet: Snippet | null;
+  onJump: (line: number) => void;
 }
 
 const fallbackContentStyle: CSSProperties = {
@@ -28,15 +29,15 @@ function VisualizerFallback() {
   return (
     <div className="canvas-container" role="status" aria-live="polite">
       <div style={fallbackContentStyle}>Loading visualizer</div>
-      <div className="canvas-overlay">Preparing premium 3D runtime</div>
+      <div className="canvas-overlay">Building line profile</div>
     </div>
   );
 }
 
-export function LazySnippetRunner3D({ snippet }: LazySnippetRunner3DProps) {
+export function LazySnippetRunner3D({ snippet, onJump }: LazySnippetRunner3DProps) {
   return (
     <Suspense fallback={<VisualizerFallback />}>
-      <SnippetRunner3D snippet={snippet} />
+      <SnippetRunner3D snippet={snippet} onJump={onJump} />
     </Suspense>
   );
 }

@@ -1,0 +1,12 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# The legacy hostname only forwards visitors. No application code is built here.
+[build]
+  command = "echo 'Code_Arch moved to Vercel'"
+  publish = "migration"
+
+[[redirects]]
+  from = "/*"
+  to = "https://codearch-blue.vercel.app/:splat"
+  status = 301
+  force = true

@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import axios from 'axios';
+// Coordinate archive navigation, editor recovery and server saves.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Code, Eye, Focus, Palette, PanelLeft, Sparkles } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
 import { ArchiveMap } from './components/ArchiveMap';
 import { CommandPalette } from './components/CommandPalette';
-import { API_URL } from './api/config';
+import { archiveClient } from './api/config';
 import { analyzeSnippet } from './api/archiveIntelligence';
 import type { ArchiveIntelligenceResult } from './api/archiveIntelligence';
-import { matchesSnippet } from './utils/snippetSearch';
+import { filterArchive, readNavigation, saveNavigation } from './utils/archiveNavigation';
+import './archive.css';
 
 const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
@@ -160,6 +161,11 @@ function App() {
   const [recoveredSnippet] = useState(readRecoveredSnippet);
   const [activeSnippet, setActiveSnippet] = useState<Snippet | null>(recoveredSnippet);
   const [searchQuery, setSearchQuery] = useState('');
+  const [navigation] = useState(readNavigation);
+  const [pins, setPins] = useState(navigation.pins);
+  const [language, setLanguage] = useState('');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const lastOpened = useRef(navigation.last);
   const [workspaceView, setWorkspaceView] = useState<'editor' | 'map' | '3d'>('editor');
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(recoveredSnippet ? 'dirty' : 'idle');
   const [draftSessionKey, setDraftSessionKey] = useState(0);
@@ -175,12 +181,26 @@ function App() {
     setIsLoading(true);
     setLoadError('');
     try {
-      const res = await axios.get(`${API_URL}/snippets/`);
-      setSnippets(res.data);
-      setActiveSnippet((current) => current ?? getPreferredSnippet(res.data));
+      const archive: Snippet[] = [];
+      // Fetch beyond the API's first page without dropping pins on older snippets.
+      for (;;) {
+        const { data } = await archiveClient.get<Snippet[]>('/snippets/', {
+          params: { offset: archive.length, limit: 500 },
+        });
+        if (!Array.isArray(data)) throw new Error('Invalid archive response');
+        archive.push(...data);
+        if (data.length < 500) break;
+      }
+      const ids = new Set(archive.map((item) => item.id));
+      const resumed = archive.find((item) => item.id === lastOpened.current);
+      setPins((current) => new Set([...current].filter((id) => ids.has(id))));
+      setSnippets(archive);
+      // An unsaved recovery always takes priority over a browsing preference.
+      setActiveSnippet((current) => current ?? resumed ?? getPreferredSnippet(archive));
     } catch (err) {
-      console.error('Error fetching snippets', err);
-      setLoadError('The archive could not be reached. Check the connection and try again.');
+      setLoadError(err instanceof Error && err.message === 'Browser storage required'
+        ? 'Allow site storage to retain your private archive key.'
+        : 'The archive could not be reached. Check the connection and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -191,6 +211,14 @@ function App() {
     return () => window.clearTimeout(request);
   }, [fetchSnippets]);
 
+  const openedId = activeSnippet ? activeSnippet.id : null;
+  useEffect(() => {
+    if (isLoading || loadError) return;
+    // New drafts have no ID yet. Keep the previous location until the first save.
+    if (openedId !== undefined) lastOpened.current = openedId;
+    saveNavigation(lastOpened.current, pins);
+  }, [openedId, isLoading, loadError, pins]);
+
   const saveSnippet = useCallback(async (snippet?: Snippet) => {
     const toSave = snippet || activeSnippet;
     if (!toSave) return;
@@ -198,8 +226,8 @@ function App() {
     setSaveStatus('saving');
     try {
       const res = toSave.id
-        ? await axios.put(`${API_URL}/snippets/${toSave.id}`, toSave)
-        : await axios.post(`${API_URL}/snippets/`, toSave);
+        ? await archiveClient.put(`/snippets/${toSave.id}`, toSave)
+        : await archiveClient.post(`/snippets/`, toSave);
       setSnippets((currentSnippets) => {
         const exists = currentSnippets.some((current) => current.id === res.data.id);
         return exists
@@ -214,8 +242,8 @@ function App() {
         failed && JSON.stringify(failed) === JSON.stringify(toSave) ? null : failed,
       );
       removeRecoveredDraft(toSave);
-    } catch (err) {
-      console.error('Error saving snippet', err);
+    } catch {
+      console.error('Error saving snippet');
       setSaveFailure(toSave);
       if (versionAtSave === saveVersion.current) setSaveStatus('error');
     }
@@ -263,9 +291,15 @@ function App() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setIsPaletteOpen(true);
-      } else if (event.key === '/' && !isTyping) {
+      } else if (event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey &&
+        !event.altKey && !event.isComposing && !target?.closest('dialog')) {
         event.preventDefault();
-        document.querySelector<HTMLInputElement>('.search-bar')?.focus();
+        const search = document.querySelector<HTMLInputElement>('.search-bar');
+        if (search) search.focus();
+        else {
+          setFocusMode(false);
+          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.search-bar')?.focus());
+        }
       }
     };
 
@@ -353,15 +387,15 @@ function App() {
   const deleteSnippet = async (id?: number) => {
     if (!id) return;
     try {
-      await axios.delete(`${API_URL}/snippets/${id}`);
+      await archiveClient.delete(`/snippets/${id}`);
       removeRecoveredDraftsById([id]);
       saveVersion.current += 1;
       setActiveSnippet(null);
       setSaveStatus('idle');
       setWorkspaceView('editor');
       fetchSnippets();
-    } catch (err) {
-      console.error('Error deleting snippet', err);
+    } catch {
+      console.error('Error deleting snippet');
     }
   };
 
@@ -369,22 +403,38 @@ function App() {
     if (!draftIds.length) return;
 
     try {
-      await Promise.all(draftIds.map((id) => axios.delete(`${API_URL}/snippets/${id}`)));
+      await Promise.all(draftIds.map((id) => archiveClient.delete(`/snippets/${id}`)));
       removeRecoveredDraftsById(draftIds);
       const nextSnippets = snippets.filter((snippet) => !snippet.id || !draftIds.includes(snippet.id));
       setSnippets(nextSnippets);
+      setPins((current) => new Set([...current].filter((id) => !draftIds.includes(id))));
       setActiveSnippet((current) => {
         if (!current?.id || !draftIds.includes(current.id)) return current;
         saveVersion.current += 1;
         return getPreferredSnippet(nextSnippets);
       });
       setSaveStatus('idle');
-    } catch (err) {
-      console.error('Error deleting empty drafts', err);
+    } catch {
+      console.error('Error deleting empty drafts');
     }
   };
 
-  const filteredSnippets = snippets.filter((snippet) => matchesSnippet(snippet, searchQuery));
+  const filteredSnippets = useMemo(
+    () => filterArchive(snippets, searchQuery, language, pinnedOnly, pins),
+    [snippets, searchQuery, language, pinnedOnly, pins],
+  );
+  const hasFilters = Boolean(searchQuery || language || pinnedOnly);
+  const resetFilters = () => {
+    setSearchQuery('');
+    setLanguage('');
+    setPinnedOnly(false);
+  };
+  const togglePin = (id: number) => setPins((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   const toggleFocusMode = () => setFocusMode((current) => !current);
   const cycleTheme = () => setTheme((current) => {
     const currentIndex = themes.indexOf(current);
@@ -396,6 +446,14 @@ function App() {
       {!focusMode && (
         <Sidebar
           snippets={snippets}
+          filteredSnippets={filteredSnippets}
+          pins={pins}
+          onTogglePin={togglePin}
+          pinnedOnly={pinnedOnly}
+          onPinnedOnlyChange={setPinnedOnly}
+          language={language}
+          onLanguageChange={setLanguage}
+          onReset={hasFilters ? resetFilters : undefined}
           activeSnippet={activeSnippet}
           onSelect={handleSelectSnippet}
           onNewSnippet={handleNewSnippet}
@@ -409,8 +467,11 @@ function App() {
         {!isLoading && !loadError && snippets.length > 0 && (
           <div className="workspace-bar" aria-label="Workspace controls">
             <div className="workspace-context">
-              <span>Local archive</span>
-              <strong>{filteredSnippets.length} of {snippets.length} snippets</strong>
+              <span>Archive</span>
+              <strong role="status">{filteredSnippets.length} of {snippets.length} snippets</strong>
+              {focusMode && hasFilters && (
+                <button className="reset-filters" onClick={resetFilters}>Reset filters</button>
+              )}
             </div>
             <div className="workspace-actions">
               {focusMode && (
@@ -489,7 +550,7 @@ function App() {
             <span className="welcome-mark"><Code size={23} /></span>
             <p className="eyebrow">A home for your best code</p>
             <h1>Start your archive.</h1>
-            <p>Save a useful pattern, keep its context close, and find it again in seconds.</p>
+            <p>Cloud snippets are linked to this browser. Clearing site data removes your access key.</p>
             <button type="button" className="primary-action" onClick={handleNewSnippet}>
               Create your first snippet
             </button>
@@ -500,14 +561,26 @@ function App() {
             <span className="message-symbol">⌕</span>
             <h1>No matching snippets</h1>
             <p>Search checks titles, code, language, description, and tags.</p>
-            <button type="button" className="primary-action" onClick={() => setSearchQuery('')}>
-              Clear search
+            <button type="button" className="primary-action" onClick={resetFilters}>
+              Reset filters
             </button>
           </div>
         ) : workspaceView === 'map' ? (
-          <ArchiveMap snippets={filteredSnippets} onSelect={handleSelectSnippet} />
+          <ArchiveMap snippets={filteredSnippets} onSelect={handleSelectSnippet}
+            languageFilter={language} onLanguageChange={setLanguage} />
         ) : workspaceView === '3d' ? (
-          <LazySnippetRunner3D snippet={activeSnippet} />
+          <LazySnippetRunner3D snippet={activeSnippet} onJump={(line) => {
+            setWorkspaceView('editor');
+            requestAnimationFrame(() => {
+              const editor = document.querySelector<HTMLTextAreaElement>('.code-input');
+              if (!editor) return;
+              const lines = editor.value.split('\n');
+              const offset = lines.slice(0, line - 1).reduce((sum, value) => sum + value.length + 1, 0);
+              editor.focus();
+              editor.setSelectionRange(offset, offset + (lines[line - 1]?.length ?? 0));
+              editor.scrollTop = Math.max(0, (line - 1) * parseFloat(getComputedStyle(editor).lineHeight) - editor.clientHeight / 3);
+            });
+          }} />
         ) : (
           <SnippetEditor 
             key={activeSnippet?.id ? `snippet-${activeSnippet.id}` : `draft-${draftSessionKey}`}

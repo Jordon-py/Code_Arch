@@ -1,0 +1,152 @@
+/* A stable language accent connects the archive cards, distribution ring and lanes. */
+[data-language] { --ink: var(--trim-mint); }
+[data-language="python"] { --ink: lch(78% 38 246); }
+[data-language="javascript"] { --ink: lch(87% 60 91); }
+[data-language="typescript"] { --ink: lch(78% 40 191); }
+[data-language="css"] { --ink: lch(76% 49 308); }
+[data-language="html"] { --ink: lch(76% 50 40); }
+
+.sidebar { gap: 1rem; min-width: 0; overflow: auto; }
+.archive-tools { display: grid; gap: .55rem; min-width: 0; }
+.archive-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.search-container { position: relative; display: flex; align-items: center; }
+.search-container > svg { position: absolute; left: .8rem; color: var(--text-secondary); }
+.search-container .search-bar { padding-inline: 2.3rem; font-size: .88rem; }
+.search-container :is(kbd, .reset-filters) { position: absolute; right: .4rem; }
+.search-container kbd { right: .8rem; pointer-events: none; }
+.reset-filters, .pin-toggle, .archive-filters > *, .atlas-legend button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: .7rem;
+  gap: .35rem;
+  font-size: .78rem;
+  min-height: 2.3rem;
+  padding-inline: .6rem;
+  cursor: pointer;
+}
+.archive-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; }
+.archive-filters select { color-scheme: dark; text-overflow: ellipsis; }
+.archive-filters option { background: var(--bg-secondary); }
+.archive-filters button[aria-pressed="true"], .archive-filters > *:hover, .reset-filters:hover {
+  color: var(--text-primary);
+  background: var(--trim-blue-glow);
+  border-color: var(--trim-blue);
+}
+.snippet-list { padding: .25rem; min-height: 6rem; }
+.snippet-card { position: relative; min-width: 0; }
+.snippet-card .snippet-item {
+  gap: .65rem;
+  padding: .85rem .85rem .8rem 1rem;
+  border-left: 3px solid color-mix(in lch, var(--ink) 42%, transparent);
+  background: linear-gradient(115deg, color-mix(in lch, var(--ink) 8%, transparent), transparent 78%), var(--surface-soft);
+}
+.snippet-card .snippet-item.active {
+  background: linear-gradient(115deg, color-mix(in lch, var(--ink) 18%, transparent), transparent 85%), var(--surface-soft);
+  border-color: color-mix(in lch, var(--ink) 46%, transparent);
+  border-left-color: var(--ink);
+  box-shadow: inset 0 1px 0 lch(100% 0 0 / .1), 0 6px 22px lch(0% 0 0 / .18);
+}
+.snippet-card .snippet-item:hover { transform: none; border-color: var(--ink); }
+.snippet-card .snippet-title, .snippet-card .language-tag {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.snippet-card .snippet-title { width: calc(100% - 2rem); }
+.snippet-card .snippet-meta { justify-content: flex-start; font-size: .74rem; gap: .5rem; white-space: nowrap; }
+.snippet-card .language-tag {
+  color: var(--ink);
+  background: color-mix(in lch, var(--ink) 9%, transparent);
+  border-color: color-mix(in lch, var(--ink) 25%, transparent);
+  font: 600 .66rem var(--font-mono);
+  padding: .22rem .43rem;
+}
+.code-profile { width: 3rem; margin-left: auto; fill: var(--ink); }
+.pin-toggle, .search-container .reset-filters {
+  min-width: 2.3rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+.pin-toggle { position: absolute; top: .26rem; right: .27rem; }
+.pin-toggle[aria-pressed="true"], .pin-toggle:hover { color: var(--ink); background: var(--surface-soft); }
+
+/* The SVG uses real snippet counts. Text and controls carry the same data without color. */
+.atlas-overview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1rem, 2.6vw, 2.4rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(ellipse at 88% 50%, var(--trim-blue-glow), transparent 55%),
+    radial-gradient(circle, lch(100% 0 0 / .09) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(115deg, var(--bg-secondary), var(--surface-soft));
+}
+.atlas-copy { min-width: 0; color: var(--text-secondary); font-size: .86rem; }
+.atlas-copy h1 {
+  font-size: clamp(1.8rem, 3.5vw, 3.4rem);
+  line-height: 1.12;
+  color: var(--text-primary);
+  letter-spacing: -.055em;
+  margin: .4rem 0 .5rem;
+}
+.atlas-legend { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.atlas-legend button { overflow-wrap: anywhere; background: var(--bg-secondary); }
+.atlas-legend i {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 .6rem color-mix(in lch, var(--ink) 40%, transparent);
+}
+.atlas-legend strong { color: var(--ink); }
+.atlas-legend button:is(:hover, [aria-pressed="true"]) { border-color: var(--ink); color: var(--ink); }
+.atlas-ring {
+  flex: none;
+  width: clamp(8rem, 15vw, 12.5rem);
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.atlas-ring svg { width: 100%; stroke: lch(100% 0 0 / .32); fill: none; }
+.atlas-ring [data-language] { stroke: var(--ink); stroke-width: 8; }
+.atlas-ring span {
+  position: absolute;
+  text-align: center;
+  font-size: .65rem;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--text-secondary);
+}
+.atlas-ring strong { display: block; color: var(--text-primary); font-size: 1.65rem; line-height: 1.2; }
+.map-lane[data-language] .map-lane-heading {
+  background: linear-gradient(105deg, color-mix(in lch, var(--ink) 14%, transparent), transparent);
+  overflow-wrap: anywhere;
+}
+.map-lane[data-language] :is(.map-language-icon, .map-node-marker) { color: var(--ink); background: var(--surface-soft); }
+.map-lane[data-language] .map-node:hover { border-color: var(--ink); }
+@media (max-width: 980px) {
+  .sidebar { max-height: none; gap: .75rem; }
+  .snippet-list { display: grid; grid-auto-flow: column; grid-auto-columns: min(17rem, 78vw); overflow: auto; }
+  .archive-map { flex: auto; }
+}
+@media (max-width: 680px) {
+  .atlas-overview { position: relative; }
+  .atlas-copy > :is(h1, p) { padding-right: 5.2rem; }
+  .atlas-copy h1 { font-size: 1.55rem; }
+  .atlas-ring { position: absolute; top: .7rem; right: .5rem; width: 5.6rem; }
+  .atlas-ring strong { font-size: 1.1rem; }
+  .atlas-ring span { font-size: .47rem; }
+  .atlas-legend { margin-top: 1.35rem; }
+  .pin-toggle, .archive-filters > *, .atlas-legend button { min-height: 2.75rem; }
+  .pin-toggle { min-width: 2.75rem; top: 0; }
+}

@@ -30,7 +30,7 @@ class SnippetBase(SQLModel):
     """Shared snippet fields used by create/read/table schemas."""
 
     title: str = Field(default="", index=True)
-    code: str
+    code: str = Field(max_length=262144)
     language: str = Field(default="code", index=True)
     description: str | None = None
     tags: str | None = Field(default=None, description="Comma-separated or JSON-encoded tag string.")
@@ -44,6 +44,7 @@ class Snippet(SnippetBase, table=True):
     # EDUCATIONAL NOTE 1: ``table=True`` turns this class into ORM metadata;
     # without it, SQLModel has no table to create and ``session.add()`` will fail.
     id: int | None = Field(default=None, primary_key=True)
+    owner_digest: str | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utc_now, nullable=False)
 
 
@@ -61,7 +62,7 @@ class SnippetUpdate(SQLModel):
     """
 
     title: str | None = None
-    code: str | None = None
+    code: str | None = Field(default=None, max_length=262144)
     language: str | None = None
     description: str | None = None
     tags: str | None = None
@@ -79,7 +80,7 @@ class SnippetAnalysisRequest(SQLModel):
 
     id: int | None = None
     title: str = ""
-    code: str
+    code: str = Field(max_length=262144)
     language: str = ""
     description: str | None = None
     tags: str | None = None
