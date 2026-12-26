@@ -29,7 +29,7 @@
   cursor: pointer;
 }
 .archive-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; }
-.archive-filters select { color-scheme: dark; text-overflow: ellipsis; }
+.archive-filters select { text-overflow: ellipsis; }
 .archive-filters option { background: var(--bg-secondary); }
 .archive-filters button[aria-pressed="true"], .archive-filters > *:hover, .reset-filters:hover {
   color: var(--text-primary);

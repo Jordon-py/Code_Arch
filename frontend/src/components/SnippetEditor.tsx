@@ -76,7 +76,7 @@ const saveStatusCopy: Record<SaveStatus, string> = {
 
 const premiumSyntaxTheme: Record<string, CSSProperties> = {
   'code[class*="language-"]': {
-    color: '#e8edf6',
+    color: 'var(--text-primary)',
     background: 'transparent',
     fontFamily: 'var(--font-mono)',
     fontSize: 'var(--editor-font-size, 0.9rem)',
@@ -85,42 +85,42 @@ const premiumSyntaxTheme: Record<string, CSSProperties> = {
     whiteSpace: 'pre',
   },
   'pre[class*="language-"]': {
-    color: '#e8edf6',
+    color: 'var(--text-primary)',
     background: 'transparent',
     fontFamily: 'var(--font-mono)',
     fontSize: 'var(--editor-font-size, 0.9rem)',
     lineHeight: 1.6,
     textShadow: 'none',
   },
-  comment: { color: '#6d7788', fontStyle: 'italic' },
-  prolog: { color: '#6d7788' },
-  doctype: { color: '#6d7788' },
-  cdata: { color: '#6d7788' },
-  punctuation: { color: '#8ea0b8' },
-  property: { color: '#8fd7ff' },
-  tag: { color: '#7dd3fc' },
-  boolean: { color: '#ffb86b' },
-  number: { color: '#ffb86b' },
-  constant: { color: '#ffdf8f' },
-  symbol: { color: '#ffdf8f' },
-  deleted: { color: '#ff7b8a' },
-  selector: { color: '#9fe3b1' },
-  'attr-name': { color: '#9fe3b1' },
-  string: { color: '#f6c96b' },
-  char: { color: '#f6c96b' },
-  builtin: { color: '#9fe3b1' },
-  inserted: { color: '#9fe3b1' },
-  operator: { color: '#e7a7c7' },
-  entity: { color: '#e7a7c7' },
-  url: { color: '#8fd7ff' },
-  atrule: { color: '#ffdf8f' },
-  'attr-value': { color: '#f6c96b' },
-  keyword: { color: '#7dd3fc', fontWeight: 700 },
-  function: { color: '#c9d8ff' },
-  'class-name': { color: '#ffdf8f' },
-  regex: { color: '#e7a7c7' },
-  important: { color: '#ff7b8a', fontWeight: 700 },
-  variable: { color: '#e8edf6' },
+  comment: { color: 'var(--syntax-comment)', fontStyle: 'italic' },
+  prolog: { color: 'var(--syntax-comment)' },
+  doctype: { color: 'var(--syntax-comment)' },
+  cdata: { color: 'var(--syntax-comment)' },
+  punctuation: { color: 'var(--syntax-punctuation)' },
+  property: { color: 'var(--syntax-property)' },
+  tag: { color: 'var(--syntax-keyword)' },
+  boolean: { color: 'var(--syntax-number)' },
+  number: { color: 'var(--syntax-number)' },
+  constant: { color: 'var(--syntax-constant)' },
+  symbol: { color: 'var(--syntax-constant)' },
+  deleted: { color: 'var(--trim-rose)' },
+  selector: { color: 'var(--trim-mint)' },
+  'attr-name': { color: 'var(--trim-mint)' },
+  string: { color: 'var(--syntax-string)' },
+  char: { color: 'var(--syntax-string)' },
+  builtin: { color: 'var(--trim-mint)' },
+  inserted: { color: 'var(--trim-mint)' },
+  operator: { color: 'var(--syntax-operator)' },
+  entity: { color: 'var(--syntax-operator)' },
+  url: { color: 'var(--syntax-property)' },
+  atrule: { color: 'var(--syntax-constant)' },
+  'attr-value': { color: 'var(--syntax-string)' },
+  keyword: { color: 'var(--syntax-keyword)', fontWeight: 700 },
+  function: { color: 'var(--syntax-function)' },
+  'class-name': { color: 'var(--syntax-constant)' },
+  regex: { color: 'var(--syntax-operator)' },
+  important: { color: 'var(--trim-rose)', fontWeight: 700 },
+  variable: { color: 'var(--text-primary)' },
 };
 
 function SaveStatusIcon({ status }: { status: SaveStatus }) {
@@ -365,7 +365,7 @@ export function SnippetEditor({
             <Search size={17} />
           </button>
           <button type="button" className="action-btn" onClick={copyToClipboard} title="Copy Code" aria-label="Copy Code">
-            {copied ? <Check size={18} color="#00ff00" /> : <Copy size={18} />}
+            {copied ? <Check size={18} color="var(--trim-mint)" /> : <Copy size={18} />}
           </button>
           <button
             type="button"

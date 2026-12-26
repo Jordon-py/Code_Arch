@@ -1,0 +1,354 @@
+/* Shared optical properties. Keep typography independent from the translucent surfaces. */
+:root {
+  color-scheme: dark;
+  --wall: url('./assets/obsidian.webp');
+  --well: lch(4% 2 265 / .94);
+  --veil: lch(4% 2 265 / .65);
+  --lit-face: lch(100% 0 0 / .095);
+  --reflection: lch(100% 0 0 / .19);
+  --edge-light: lch(100% 0 0 / .74);
+  --edge-shadow: lch(0% 0 0 / .69);
+  --drop: lch(0% 0 0 / .55);
+  --cast: lch(0% 0 0 / .32);
+  --tint: lch(68% 49 264);
+  --text-muted: lch(73% 6 265);
+  --syntax-comment: lch(69% 8 258);
+  --syntax-punctuation: lch(81% 9 266);
+  --syntax-keyword: lch(79% 38 251);
+  --syntax-function: lch(84% 32 173);
+  --syntax-property: lch(85% 28 295);
+  --syntax-number: lch(81% 43 58);
+  --syntax-constant: lch(90% 36 90);
+  --syntax-string: lch(87% 36 83);
+  --syntax-operator: lch(81% 33 329);
+  --glass-depth: 0 1px 3px var(--cast), 0 18px 52px var(--cast), 0 42px 110px var(--cast);
+  --rim: inset 0 1px 0 var(--reflection), inset 1px 0 1px var(--lit-face),
+    inset 0 -1px 1px var(--edge-shadow), inset 0 0 8px var(--lit-face);
+  --face: linear-gradient(152deg, var(--lit-face), transparent 24% 70%, var(--surface-soft)), var(--veil);
+  --control: linear-gradient(170deg, var(--lit-face), transparent 47%, var(--surface-soft)), var(--surface-soft);
+  --focus-ring: lch(80% 40 251);
+}
+:root[data-theme="midnight"] {
+  --bg-secondary: lch(8% 2 270);
+  --glass-bg: lch(8% 2 266 / .68);
+  --glass-bg-strong: lch(7% 2 266 / .94);
+  --trim-blue: lch(77% 39 253);
+  --trim-mint: lch(85% 29 184);
+  --trim-blue-glow: lch(68% 48 260 / .19);
+}
+:root:is([data-theme="aurora"], [data-theme="ember"]) {
+  --veil: color-mix(in lch, var(--bg-secondary) 79%, transparent);
+  --well: var(--bg-primary);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --wall: url('./assets/crystal.webp');
+  --bg-primary: lch(100% 0 0);
+  --bg-secondary: lch(97% 2 260);
+  --glass-bg: lch(100% 0 0 / .6);
+  --glass-bg-strong: lch(100% 0 0 / .93);
+  --glass-border: lch(38% 12 263 / .23);
+  --glass-edge: lch(100% 0 0 / .91);
+  --glass-hairline: lch(100% 0 0 / .88);
+  --glass-shadow: 0 12px 36px lch(21% 21 268 / .15);
+  --well: lch(100% 0 0 / .93);
+  --veil: lch(99% 1 260 / .59);
+  --lit-face: lch(100% 0 0 / .59);
+  --reflection: lch(100% 0 0 / .92);
+  --edge-light: lch(100% 0 0);
+  --edge-shadow: lch(21% 17 256 / .15);
+  --drop: lch(22% 20 266 / .21);
+  --cast: lch(18% 21 270 / .095);
+  --tint: lch(48% 63 270);
+  --text-primary: lch(10% 6 264);
+  --text-secondary: lch(29% 9 260);
+  --text-muted: lch(38% 9 264);
+  --surface-soft: lch(31% 17 263 / .058);
+  --surface-raised: lch(100% 0 0 / .8);
+  --border-subtle: lch(26% 20 260 / .16);
+  --focus-ring: lch(40% 68 273);
+  --ambient-blue: lch(64% 46 266 / .08);
+  --ambient-orange: lch(79% 32 292 / .09);
+  --surface-edge: lch(36% 44 260 / .25);
+  --trim-blue: lch(36% 53 271);
+  --trim-blue-glow: lch(57% 60 270 / .12);
+  --trim-mint: lch(34% 34 194);
+  --trim-orange: lch(37% 48 60);
+  --trim-orange-glow: lch(77% 60 88 / .36);
+  --trim-rose: lch(39% 58 14);
+  --syntax-comment: lch(42% 10 263);
+  --syntax-punctuation: lch(32% 12 260);
+  --syntax-keyword: lch(35% 65 277);
+  --syntax-function: lch(31% 35 190);
+  --syntax-property: lch(37% 49 307);
+  --syntax-number: lch(37% 51 48);
+  --syntax-constant: lch(35% 41 70);
+  --syntax-string: lch(35% 44 50);
+  --syntax-operator: lch(37% 53 333);
+}
+:root[data-theme="light"] [data-language="python"] { --ink: lch(35% 53 269); }
+:root[data-theme="light"] [data-language="javascript"] { --ink: lch(35% 42 69); }
+:root[data-theme="light"] [data-language="typescript"] { --ink: lch(32% 35 192); }
+:root[data-theme="light"] [data-language="css"] { --ink: lch(36% 58 311); }
+:root[data-theme="light"] [data-language="html"] { --ink: lch(36% 53 36); }
+
+/* One still refraction texture per mode. Only the visible palette loads. */
+body {
+  background:
+    radial-gradient(ellipse at 88% 24%, var(--ambient-blue), transparent 44%),
+    radial-gradient(ellipse at 68% 78%, var(--ambient-orange), transparent 42%),
+    radial-gradient(ellipse at 0 60%, var(--surface-soft), transparent 32%), var(--bg-primary);
+}
+body::before, .liquid-glass::before { content: none; }
+.app-container { isolation: isolate; background: transparent; }
+.glass-backdrop {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--wall) center / 100% 100% no-repeat;
+}
+[data-theme="aurora"] .glass-backdrop { filter: hue-rotate(-47deg); }
+[data-theme="ember"] .glass-backdrop { filter: hue-rotate(155deg); }
+
+/* The rim is masked out of the center, leaving sharp text above the frosted background. */
+:is(.liquid-glass, .appearance, .appearance-menu, .demo-panel, .workspace-bar, dialog) {
+  border: 1px solid var(--glass-border); background: var(--face);
+  -webkit-backdrop-filter: blur(26px) saturate(132%);
+  backdrop-filter: blur(26px) saturate(132%);
+  box-shadow: var(--rim), var(--glass-depth);
+}
+:is(.liquid-glass, .appearance, .appearance-menu, .demo-panel, .workspace-bar, dialog)::after {
+  content: ''; position: absolute; inset: 0; z-index: 4;
+  border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: radial-gradient(ellipse 8rem 13rem at var(--glint-x, -10rem) 0, var(--edge-light), transparent),
+    linear-gradient(130deg, var(--edge-light), transparent 19%, var(--surface-soft) 42%,
+    var(--reflection) 58%, transparent 76%, var(--edge-light));
+  mask: linear-gradient(lch(100% 0 0) 0 0) content-box, linear-gradient(lch(100% 0 0) 0 0);
+  mask-composite: exclude;
+}
+.app-container .liquid-glass {
+  border-radius: clamp(1.55rem, 2.1vw, 2.35rem); border-color: var(--glass-border);
+  background: var(--face); box-shadow: var(--rim), var(--glass-depth);
+  -webkit-backdrop-filter: blur(14px) saturate(125%); backdrop-filter: blur(14px) saturate(125%);
+}
+.liquid-glass:hover { box-shadow: var(--rim), var(--glass-depth); }
+.brand { font-weight: 720; letter-spacing: -.052em; line-height: 1.24; }
+.brand img { filter: drop-shadow(0 3px 4px var(--cast)); }
+.appearance {
+  --slot: 5.6rem;
+  --lip: 3px;
+  display: inline-flex; flex: none; align-items: center; position: relative; padding: var(--lip);
+  border-radius: 99px; gap: 1px; box-shadow: var(--rim), 0 5px 20px var(--cast);
+  background: var(--face); z-index: 5;
+}
+.appearance button {
+  color: var(--text-secondary); cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: .45rem; border-radius: 99px; border: none; background: transparent;
+  font: 590 .84rem/1 var(--font-body); min-height: 40px; min-width: 40px;
+  transition: color .2s, box-shadow .25s, background-color .25s;
+}
+.appearance > button:not(.appearance-more) { position: relative; width: var(--slot); }
+.appearance button:hover { color: var(--text-primary); background-color: var(--surface-soft); }
+/* Slide one lens between the two buttons without moving their hit targets. */
+.appearance > button[aria-pressed=true] { color: var(--text-primary); }
+.appearance::before {
+  content: ''; position: absolute; inset: var(--lip) auto var(--lip) var(--lip);
+  width: var(--slot); pointer-events: none; border-radius: inherit;
+  background: linear-gradient(150deg, var(--reflection), var(--lit-face));
+  box-shadow: var(--rim), inset 0 0 0 1px var(--glass-border), 0 2px 5px var(--cast);
+  transition: transform .36s cubic-bezier(.22,1.18,.4,1), opacity .18s;
+}
+.appearance[data-mode="midnight"]::before { transform: translateX(calc(100% + 1px)); }
+.appearance:is([data-mode="aurora"], [data-mode="ember"])::before { opacity: 0; }
+.appearance-more[aria-expanded=true] svg { transform: rotate(180deg); }
+.appearance-menu {
+  display: grid; gap: .25rem; position: absolute; right: 0; top: calc(100% + .6rem);
+  padding: .45rem; width: 14rem; border-radius: 1.4rem; background: var(--glass-bg-strong);
+}
+.appearance-menu button { justify-content: start; padding: .65rem; min-height: 44px; gap: .6rem; }
+.appearance-menu button[aria-pressed=true] { color: var(--trim-blue); background: var(--trim-blue-glow); }
+.appearance-menu button svg:last-child:not(:first-child) { margin-left: auto; }
+.appearance-menu i { width: 16px; height: 16px; border-radius: 50%; }
+[data-swatch="aurora"] { background: linear-gradient(140deg,lch(89% 51 172),lch(45% 33 202)); }
+[data-swatch="ember"] { background: linear-gradient(140deg,lch(86% 46 75),lch(49% 44 24)); }
+.appearance:is([data-mode="aurora"], [data-mode="ember"]) .appearance-more {
+  background: var(--trim-blue-glow); color: var(--trim-mint);
+}
+.studio-tools .appearance { --slot: 34px; --lip: 2px; background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--surface-soft); }
+.studio-tools .appearance > button { padding-inline: 0; min-height: 34px; min-width: 34px; }
+.studio-tools .appearance > button span { display: none; }
+
+/* Shared primary action and reflected lower lip. */
+.sidebar .new-btn, .welcome-actions button.primary-action, .workspace-message .primary-action {
+  color: lch(100% 0 0); border: 1px solid lch(34% 61 275 / .54);
+  background: radial-gradient(ellipse at 50% 140%, lch(78% 38 225 / .78), transparent 54%),
+    linear-gradient(170deg, lch(55% 60 270), lch(40% 68 276) 62%, lch(45% 64 273));
+  box-shadow: inset 0 1px 1px lch(100% 0 0 / .56), inset 0 -2px 4px lch(55% 54 257 / .56),
+    0 3px 6px lch(28% 40 274 / .18), 0 12px 28px lch(46% 56 268 / .19);
+}
+.sidebar .new-btn:hover, .welcome-actions button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+:is(.new-btn, .welcome-actions button):active { transform: scale(.98); }
+
+@media (min-width: 941px) {
+  .app-container:has(.welcome-state) .glass-backdrop {
+    background-image: radial-gradient(ellipse 52% 39% at 9% 55%, var(--bg-primary) 5%,
+      color-mix(in lch, var(--bg-primary) 67%, transparent) 54%, transparent 88%), var(--wall);
+  }
+}
+/* On a narrow screen, slide the luminous arc down behind the example. */
+@media (max-width: 940px) {
+  .app-container:has(.welcome-state) .glass-backdrop {
+    position: absolute; inset: 0; background-size: auto 75%; background-position: 69% bottom;
+    mask-image: linear-gradient(transparent 27%, lch(0% 0 0 / .18) 46%, lch(0% 0 0) 65%);
+  }
+}
+@media (max-width: 600px) {
+  .welcome-header .appearance { --slot: 40px; }
+  .appearance > button span { display: none; }
+}
+@media (max-width: 350px) {
+  .welcome-header .appearance { --slot: 36px; }
+  .welcome-header .appearance > button { min-width: 36px; }
+  .welcome-header .brand { font-size: 1rem; }
+}
+
+/* Nest the controls in a lower, softer plane than the outer glass. */
+.main-content .workspace-bar {
+  position: relative; z-index: 30; border-radius: 1.42rem; padding: .32rem .5rem .32rem .32rem;
+  box-shadow: var(--rim), 0 4px 14px var(--cast); background: var(--control);
+}
+.workspace-bar .view-switch {
+  padding: .14rem; border-radius: 1.15rem; border: none;
+  background: var(--surface-soft); box-shadow: inset 0 1px 3px var(--cast);
+}
+.workspace-bar .workspace-action { border-radius: 1rem; }
+.workspace-bar .workspace-action.selected {
+  color: var(--trim-blue); background: linear-gradient(147deg, var(--lit-face), transparent), var(--bg-secondary);
+  box-shadow: var(--rim), 0 2px 5px var(--cast); border-color: var(--glass-border); font-weight: 650;
+}
+.workspace-bar .studio-tools { gap: .32rem; }
+.app-container :is(.workspace-action, .action-btn, .language-selector, .archive-count, .editor-scale-controls,
+  .editor-header, .snippet-context, .new-btn, .command-close, .studio-tools .appearance) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.editor-shell .editor-header { border: 0; padding-top: .22rem; }
+.editor-actions .intelligence-btn, .language-selector, .archive-filters > * {
+  border-radius: .85rem; background: var(--control); box-shadow: inset 0 1px var(--lit-face);
+}
+.sidebar .new-btn { border-radius: 1rem; }
+.search-container .search-bar, .context-fields :is(input, textarea), .find-bar > div {
+  background: var(--well); border: 1px solid var(--border-subtle); border-radius: 1rem;
+  box-shadow: inset 0 2px 4px var(--cast), 0 1px 0 var(--lit-face);
+}
+:is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
+.snippet-card .snippet-item { border-radius: 1rem; }
+.snippet-card .snippet-item.active {
+  background: linear-gradient(120deg, color-mix(in lch, var(--ink) 14%, transparent), transparent 90%), var(--surface-soft);
+  box-shadow: inset 3px 0 var(--ink), inset 0 1px var(--reflection), 0 4px 10px var(--cast);
+  border-color: color-mix(in lch, var(--ink) 34%, transparent);
+}
+.editor-shell .code-container {
+  background: radial-gradient(ellipse at 0 0, color-mix(in lch, var(--ink) 5%, transparent), transparent 58%), var(--well);
+  border-radius: 1.3rem; border-color: var(--border-subtle);
+  box-shadow: inset 0 1px 6px var(--cast), 0 1px 1px var(--lit-face);
+}
+.editor-shell .code-container:focus-within {
+  border-color: var(--ink); box-shadow: 0 0 0 3px var(--trim-blue-glow), inset 0 1px 6px var(--cast);
+}
+.code-container .line-gutter { color: var(--text-muted); background: var(--bg-secondary); }
+.code-container .code-input { caret-color: var(--ink); }
+.editor-status-bar, .draft-review { color: var(--text-secondary); }
+.status-icon.success, .ai-review-loading, .ai-source.ollama { color: var(--trim-mint); }
+.status-icon.error, .save-status.error, .ai-review-error, .ai-duplicate-warning { color: var(--trim-rose); }
+.source-map, .map-preview {
+  background: linear-gradient(148deg, color-mix(in lch, var(--ink) 9%, transparent), transparent 60%), var(--bg-primary);
+  box-shadow: var(--rim), 0 5px 18px var(--cast);
+}
+:is(.profile-strip, .detail-profile) path:nth-child(4) { stroke: var(--syntax-property); }
+.map-lane, .atlas-overview, .ai-review-panel, .code-health-panel, .draft-review {
+  background-color: var(--veil); border-color: var(--glass-border);
+  box-shadow: var(--rim), 0 7px 18px var(--cast);
+}
+.ai-review-panel { background: var(--face); }
+.ai-field :is(input, textarea), .ai-close-btn { background: var(--bg-secondary); border-color: var(--border-subtle); }
+:root[data-theme="light"] .orbit {
+  background: radial-gradient(ellipse at 50% 46%, lch(85% 14 248), transparent 65%), var(--glass-bg-strong);
+}
+dialog[open] {
+  background: linear-gradient(142deg, var(--lit-face), transparent 45%), var(--glass-bg-strong);
+  box-shadow: var(--rim), var(--glass-depth); border-radius: 1.55rem; border: 1px solid var(--glass-border);
+}
+dialog[open]::backdrop {
+  background: lch(2% 3 267 / .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+:root[data-theme="light"] dialog::backdrop { background: lch(26% 14 265 / .23); }
+.command-dialog .command-close, .command-footer kbd { background: var(--surface-soft); box-shadow: none; }
+.app-container :is(button, input, textarea, summary, select):focus-visible {
+  outline: 2px solid var(--focus-ring); outline-offset: 2px;
+}
+.app-container .code-input:focus-visible { outline: none; }
+.code-container:has(.code-input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.app-container :is(.snippet-context summary, .demo-row, .snippet-item):focus-visible { outline-offset: -2px; }
+.command-search input { border-radius: .4rem; }
+
+@media (min-width: 681px) and (max-width: 1120px) {
+  .workspace-bar .workspace-action { padding-inline: .43rem; }
+  .workspace-bar .studio-tools { gap: .12rem; }
+}
+@media (max-width: 680px) {
+  .main-content .workspace-bar { padding: .2rem; gap: .25rem; }
+  .app-container .liquid-glass { border-radius: 1.4rem; }
+  .editor-shell .code-container { border-radius: 1rem; }
+  .studio-tools .appearance { --slot: 40px; }
+  .workspace-bar .studio-tools .appearance > button { min-width: 40px; min-height: 40px; }
+  .studio-tools kbd { display: none; }
+  .studio-tools .appearance-menu { right: -1.15rem; }
+}
+@media (max-width: 390px) {
+  .workspace-bar .studio-tools { gap: .1rem; }
+  .workspace-bar .studio-tools .workspace-action { padding-inline: .25rem; min-width: 40px; font-size: .74rem; }
+  .sidebar .brand img { width: 24px; height: 24px; }
+}
+@media (max-width: 355px) {
+  .studio-tools .workspace-action span { display: none; }
+}
+
+/* Keep each plane readable when blur, transparency or author colors are unavailable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme] { --veil: var(--bg-secondary); --glass-bg-strong: var(--bg-secondary); }
+  .app-container .map-example .demo-panel, .welcome-actions button:not(.primary-action) {
+    background: var(--bg-secondary);
+  }
+}
+@supports not (mask-composite: exclude) {
+  .demo-panel::before, :is(.liquid-glass, .appearance, .appearance-menu, .demo-panel, .workspace-bar, dialog)::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .glass-backdrop, .demo-panel::before, :is(.liquid-glass, .appearance, .appearance-menu, .demo-panel, .workspace-bar, dialog)::after {
+    display: none;
+  }
+  :root[data-theme] { --veil: var(--bg-secondary); --well: var(--bg-primary); --glass-bg-strong: var(--bg-secondary); }
+  body { background: var(--bg-primary); }
+  .app-container :is(.appearance, .appearance-menu, .workspace-bar, .map-lane, .ai-review-panel, dialog[open]),
+  .app-container .liquid-glass:not(:has(.welcome-state)), .app-container .map-example .demo-panel,
+  .app-container .welcome-actions button:not(.primary-action) {
+    background: var(--bg-secondary); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .app-container .welcome-actions button.primary-action, dialog[open]::backdrop {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .app-container .brand, .welcome-copy h1 span, .code-container .code-input {
+    color: CanvasText; -webkit-text-fill-color: CanvasText; caret-color: CanvasText;
+  }
+  .code-input::selection { background: Highlight; color: HighlightText; -webkit-text-fill-color: HighlightText; }
+  .code-display, .match-layer, .appearance::before { display: none; }
+  .app-container button[aria-pressed=true], .snippet-card .snippet-item.active {
+    outline: 2px solid Highlight; outline-offset: -3px;
+  }
+  .app-container :is(button, input, textarea, summary, select):focus-visible {
+    outline: 2px dashed CanvasText; outline-offset: -2px;
+  }
+  .demo-panel input { appearance: auto; }
+}
