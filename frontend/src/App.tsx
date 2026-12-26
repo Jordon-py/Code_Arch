@@ -1,6 +1,7 @@
 // Coordinate archive navigation, editor recovery and server saves.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Code, Eye, Focus, Palette, PanelLeft, Sparkles } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { Archive, Box, Code, Command, Focus, HardDriveDownload, Palette, PanelLeft } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { SnippetEditor } from './components/SnippetEditor';
 import { LazySnippetRunner3D } from './components/LazySnippetRunner3D';
@@ -10,7 +11,11 @@ import { archiveClient } from './api/config';
 import { analyzeSnippet } from './api/archiveIntelligence';
 import type { ArchiveIntelligenceResult } from './api/archiveIntelligence';
 import { filterArchive, readNavigation, saveNavigation } from './utils/archiveNavigation';
+import { flushEdits, type SaveJob } from './utils/saveQueue';
+import { Welcome } from './components/Welcome';
+import { BackupDialog } from './components/BackupDialog';
 import './archive.css';
+import './studio.css';
 
 const RECOVERY_KEY = 'code-archive.unsaved-snippets.v1';
 const LEGACY_RECOVERY_KEY = 'code-archive.unsaved-snippet.v1';
@@ -168,14 +173,23 @@ function App() {
   const lastOpened = useRef(navigation.last);
   const [workspaceView, setWorkspaceView] = useState<'editor' | 'map' | '3d'>('editor');
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(recoveredSnippet ? 'dirty' : 'idle');
-  const [draftSessionKey, setDraftSessionKey] = useState(0);
+  // A server ID can arrive mid-keystroke. Only navigation should remount the editor.
+  const [session, setSession] = useState(0);
+  const activeSession = useRef(0);
+  const currentKey = useRef('');
+  const beginSession = () => {
+    currentKey.current = '';
+    setSession(++activeSession.current);
+  };
+  const writers = useRef(new Map<string, SaveJob>());
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [saveFailure, setSaveFailure] = useState<Snippet | null>(null);
+  const [saveFailure, setSaveFailure] = useState<SaveJob | null>(null);
+  const [showBackup, setShowBackup] = useState(false);
+  const [browse, setBrowse] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(readFocusMode);
   const [theme, setTheme] = useState<WorkspaceTheme>(readWorkspaceTheme);
-  const saveVersion = useRef(0);
 
   const fetchSnippets = useCallback(async () => {
     setIsLoading(true);
@@ -213,41 +227,55 @@ function App() {
 
   const openedId = activeSnippet ? activeSnippet.id : null;
   useEffect(() => {
+    currentKey.current = openedId ? 'snippet-' + openedId : 'draft-' + session;
+  }, [openedId, session]);
+  useEffect(() => {
     if (isLoading || loadError) return;
     // New drafts have no ID yet. Keep the previous location until the first save.
     if (openedId !== undefined) lastOpened.current = openedId;
     saveNavigation(lastOpened.current, pins);
   }, [openedId, isLoading, loadError, pins]);
 
-  const saveSnippet = useCallback(async (snippet?: Snippet) => {
-    const toSave = snippet || activeSnippet;
-    if (!toSave) return;
-    const versionAtSave = saveVersion.current;
-    setSaveStatus('saving');
+  const saveSnippet = useCallback(async (snippet: Snippet, key = snippet.id ? recoveryKey(snippet) : 'draft-' + session) => {
+    if (writers.current.has(key)) return;
+    const job: SaveJob = { key, latest: snippet };
+    writers.current.set(key, job);
+    const isCurrent = () => key === currentKey.current;
+    if (isCurrent()) setSaveStatus('saving');
     try {
-      const res = toSave.id
-        ? await archiveClient.put(`/snippets/${toSave.id}`, toSave)
-        : await archiveClient.post(`/snippets/`, toSave);
-      setSnippets((currentSnippets) => {
-        const exists = currentSnippets.some((current) => current.id === res.data.id);
-        return exists
-          ? currentSnippets.map((current) => current.id === res.data.id ? res.data : current)
-          : [res.data, ...currentSnippets];
+      const saved = await flushEdits(job, async (value) => {
+        const response = value.id
+          ? await archiveClient.put<Snippet>('/snippets/' + value.id, value)
+          : await archiveClient.post<Snippet>('/snippets/', value);
+        return response.data;
       });
-      if (versionAtSave === saveVersion.current) {
-        setActiveSnippet(res.data);
+      setSnippets((items) => items.some((item) => item.id === saved.id)
+        ? items.map((item) => item.id === saved.id ? saved : item)
+        : [saved, ...items]);
+      if (isCurrent()) {
+        setActiveSnippet(saved);
         setSaveStatus('saved');
       }
-      setSaveFailure((failed) =>
-        failed && JSON.stringify(failed) === JSON.stringify(toSave) ? null : failed,
-      );
-      removeRecoveredDraft(toSave);
+      setSaveFailure((failed) => failed?.key === key ? null : failed);
+      removeRecoveredDraft(job.latest);
     } catch {
-      console.error('Error saving snippet');
-      setSaveFailure(toSave);
-      if (versionAtSave === saveVersion.current) setSaveStatus('error');
+      const latest = job.createdId ? { ...job.latest, id: job.createdId } : job.latest;
+      if (job.createdId) {
+        removeRecoveredDraft(job.latest);
+        writeRecoveredDraft(latest);
+        setSnippets((items) => [latest, ...items]);
+      }
+      const retryKey = latest.id ? recoveryKey(latest) : key;
+      setSaveFailure({ key: retryKey, latest });
+      if (isCurrent()) {
+        setActiveSnippet(latest);
+        setSaveStatus('error');
+        if (!job.createdId) writeRecoveredDraft(latest);
+      }
+    } finally {
+      writers.current.delete(key);
     }
-  }, [activeSnippet]);
+  }, [session]);
 
   useEffect(() => {
     if (!activeSnippet || saveStatus !== 'dirty') return;
@@ -284,6 +312,7 @@ function App() {
   useEffect(() => {
     const handleGlobalShortcut = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      if (target?.closest('dialog') || event.isComposing) return;
       const isTyping = Boolean(
         target?.closest('input, textarea, select, [contenteditable="true"]'),
       );
@@ -292,14 +321,14 @@ function App() {
         event.preventDefault();
         setIsPaletteOpen(true);
       } else if (event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey &&
-        !event.altKey && !event.isComposing && !target?.closest('dialog')) {
+        !event.altKey) {
         event.preventDefault();
-        const search = document.querySelector<HTMLInputElement>('.search-bar');
-        if (search) search.focus();
-        else {
+        // Reveal the library before focusing it, even if the next keystroke arrives this frame.
+        flushSync(() => {
           setFocusMode(false);
-          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.search-bar')?.focus());
-        }
+          setBrowse(true);
+        });
+        document.querySelector<HTMLInputElement>('.search-bar')?.focus();
       }
     };
 
@@ -311,6 +340,8 @@ function App() {
     analyzeSnippet(snippet);
 
   const handleNewSnippet = () => {
+    setBrowse(false);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.title-input')?.focus());
     if (saveStatus === 'dirty' && activeSnippet) {
       if (activeSnippet.title.trim() || activeSnippet.code.trim()) {
         void saveSnippet(activeSnippet);
@@ -318,9 +349,8 @@ function App() {
         removeRecoveredDraft(activeSnippet);
       }
     }
-    saveVersion.current += 1;
+    beginSession();
     setActiveSnippet({ title: '', code: '', language: 'python' });
-    setDraftSessionKey((current) => current + 1);
     setSaveStatus('dirty');
     setWorkspaceView('editor');
   };
@@ -343,7 +373,7 @@ function App() {
       copyNumber += 1;
     }
 
-    saveVersion.current += 1;
+    beginSession();
     setActiveSnippet({
       title: copyTitle,
       code: snippet.code,
@@ -351,13 +381,15 @@ function App() {
       description: snippet.description ?? '',
       tags: snippet.tags ?? '',
     });
-    setDraftSessionKey((current) => current + 1);
     setSaveStatus('dirty');
     setWorkspaceView('editor');
   };
 
   const handleSnippetChange = (updatedSnippet: Snippet) => {
-    saveVersion.current += 1;
+    const key = updatedSnippet.id ? recoveryKey(updatedSnippet) : 'draft-' + session;
+    const writer = writers.current.get(key);
+    if (writer) writer.latest = updatedSnippet;
+    setSaveFailure((failure) => failure?.key === key ? null : failure);
     setActiveSnippet(updatedSnippet);
     setSaveStatus('dirty');
     if (updatedSnippet.id) {
@@ -370,6 +402,7 @@ function App() {
   };
 
   const handleSelectSnippet = (snippet: Snippet) => {
+    setBrowse(false);
     if (
       saveStatus === 'dirty' &&
       activeSnippet &&
@@ -377,7 +410,7 @@ function App() {
     ) {
       void saveSnippet(activeSnippet);
     }
-    saveVersion.current += 1;
+    beginSession();
     const recovered = snippet.id ? readRecoveredSnippetById(snippet.id) : null;
     setActiveSnippet(recovered ?? snippet);
     setSaveStatus(recovered ? 'dirty' : 'idle');
@@ -385,11 +418,13 @@ function App() {
   };
 
   const deleteSnippet = async (id?: number) => {
-    if (!id) return;
+    if (!id || writers.current.has('snippet-' + id)) return;
+    if (!window.confirm('Delete this snippet from your cloud archive? This cannot be undone.')) return;
     try {
       await archiveClient.delete(`/snippets/${id}`);
       removeRecoveredDraftsById([id]);
-      saveVersion.current += 1;
+      setSaveFailure((failure) => failure?.latest.id === id ? null : failure);
+      beginSession();
       setActiveSnippet(null);
       setSaveStatus('idle');
       setWorkspaceView('editor');
@@ -408,12 +443,11 @@ function App() {
       const nextSnippets = snippets.filter((snippet) => !snippet.id || !draftIds.includes(snippet.id));
       setSnippets(nextSnippets);
       setPins((current) => new Set([...current].filter((id) => !draftIds.includes(id))));
-      setActiveSnippet((current) => {
-        if (!current?.id || !draftIds.includes(current.id)) return current;
-        saveVersion.current += 1;
-        return getPreferredSnippet(nextSnippets);
-      });
-      setSaveStatus('idle');
+      if (activeSnippet?.id && draftIds.includes(activeSnippet.id)) {
+        beginSession();
+        setActiveSnippet(getPreferredSnippet(nextSnippets));
+        setSaveStatus('idle');
+      }
     } catch {
       console.error('Error deleting empty drafts');
     }
@@ -445,6 +479,8 @@ function App() {
     <div className={`app-container${focusMode ? ' focus-mode' : ''}`} data-theme={theme}>
       {!focusMode && (
         <Sidebar
+          browse={browse}
+          onBrowse={setBrowse}
           snippets={snippets}
           filteredSnippets={filteredSnippets}
           pins={pins}
@@ -464,69 +500,66 @@ function App() {
       )}
 
       <main className="main-content liquid-glass">
-        {!isLoading && !loadError && snippets.length > 0 && (
+        {!isLoading && !loadError && (activeSnippet || focusMode) && (
           <div className="workspace-bar" aria-label="Workspace controls">
             <div className="workspace-context">
-              <span>Archive</span>
               <strong role="status">{filteredSnippets.length} of {snippets.length} snippets</strong>
               {focusMode && hasFilters && (
                 <button className="reset-filters" onClick={resetFilters}>Reset filters</button>
               )}
             </div>
             <div className="workspace-actions">
-              {focusMode && (
-                <button type="button" className="workspace-action" onClick={toggleFocusMode}>
-                  <PanelLeft size={15} /> Exit focus
+              <div className="view-switch" role="group" aria-label="Workspace views">
+                <button
+                  type="button"
+                  className={`workspace-action${workspaceView === 'editor' ? ' selected' : ''}`}
+                  onClick={() => setWorkspaceView('editor')}
+                  aria-pressed={workspaceView === 'editor'}
+                >
+                  <Code size={15} /> Editor
                 </button>
-              )}
-              <button
-                type="button"
-                className={`workspace-action${workspaceView === 'editor' ? ' selected' : ''}`}
-                onClick={() => setWorkspaceView('editor')}
-                aria-pressed={workspaceView === 'editor'}
-              >
-                <Code size={15} /> Editor
-              </button>
-              <button
-                type="button"
-                className={`workspace-action${workspaceView === 'map' ? ' selected' : ''}`}
-                onClick={() => setWorkspaceView('map')}
-                aria-pressed={workspaceView === 'map'}
-              >
-                <Archive size={15} /> Archive map
-              </button>
-              <button
-                type="button"
-                className={`workspace-action${workspaceView === '3d' ? ' selected' : ''}`}
-                onClick={() => setWorkspaceView('3d')}
-                aria-pressed={workspaceView === '3d'}
-              >
-                <Eye size={15} /> 3D view
-              </button>
-              <button type="button" className="workspace-action" onClick={() => setIsPaletteOpen(true)}>
-                <Sparkles size={15} /> Commands <kbd>⌘ K</kbd>
-              </button>
-              <button
-                type="button"
-                className="workspace-action theme-action"
-                onClick={cycleTheme}
-                aria-label={`Change color theme. Current theme: ${theme}`}
-                title={`Color theme: ${theme}`}
-              >
-                <Palette size={15} /> <span>{theme}</span>
-              </button>
-              {!focusMode && (
-                <button type="button" className="workspace-action" onClick={toggleFocusMode}>
-                  <Focus size={15} /> Focus
+                <button
+                  type="button"
+                  className={`workspace-action${workspaceView === 'map' ? ' selected' : ''}`}
+                  onClick={() => setWorkspaceView('map')}
+                  aria-pressed={workspaceView === 'map'}
+                >
+                  <Archive size={15} /> Archive map
                 </button>
-              )}
+                <button
+                  type="button"
+                  className={`workspace-action${workspaceView === '3d' ? ' selected' : ''}`}
+                  onClick={() => setWorkspaceView('3d')}
+                  aria-pressed={workspaceView === '3d'}
+                >
+                  <Box size={15} /> 3D view
+                </button>
+              </div>
+              <div className="studio-tools">
+                <button className="workspace-action" onClick={() => setIsPaletteOpen(true)}
+                  aria-label="Commands" title="Commands (Ctrl or Cmd + K)">
+                  <Command size={17} /><kbd>K</kbd>
+                </button>
+                <button className="workspace-action" onClick={() => setShowBackup(true)}
+                  aria-label="Archive backup" title="Back up or restore snippets">
+                  <HardDriveDownload size={18} /> Backup
+                </button>
+                <button className="workspace-action theme-action" onClick={cycleTheme}
+                  aria-label={`Change color theme. Current theme: ${theme}`} title={`Color theme: ${theme}`}>
+                  <Palette size={17} />
+                </button>
+                <button className="workspace-action" onClick={toggleFocusMode}
+                  aria-label={focusMode ? 'Exit focus' : 'Focus'} title={focusMode ? 'Exit focus' : 'Focus'}>
+                  {focusMode ? <PanelLeft size={17} /> : <Focus size={17} />}
+                </button>
+              </div>
             </div>
           </div>
         )}
         {saveFailure && (
           <div className="save-recovery-alert" role="alert">
-            <span>Your latest edit could not be saved. It is still kept on this device.</span>
-            <button type="button" onClick={() => void saveSnippet(saveFailure)}>Retry save</button>
+            <span>Could not save “{saveFailure.latest.title.trim() || 'Untitled snippet'}”. Retry before closing this tab.</span>
+            <button type="button" onClick={() => void saveSnippet(saveFailure.latest, saveFailure.key)}>Retry save</button>
           </div>
         )}
 
@@ -546,16 +579,7 @@ function App() {
             </button>
           </div>
         ) : snippets.length === 0 && !activeSnippet ? (
-          <div className="workspace-message welcome-state">
-            <span className="welcome-mark"><Code size={23} /></span>
-            <p className="eyebrow">A home for your best code</p>
-            <h1>Start your archive.</h1>
-            <p>Cloud snippets are linked to this browser. Clearing site data removes your access key.</p>
-            <button type="button" className="primary-action" onClick={handleNewSnippet}>
-              Create your first snippet
-            </button>
-            <span className="keyboard-hint">Tip: press <kbd>⌘ K</kbd> anytime for quick actions</span>
-          </div>
+          <Welcome create={handleNewSnippet} restore={() => setShowBackup(true)} />
         ) : !activeSnippet ? (
           <div className="workspace-message">
             <span className="message-symbol">⌕</span>
@@ -583,7 +607,7 @@ function App() {
           }} />
         ) : (
           <SnippetEditor 
-            key={activeSnippet?.id ? `snippet-${activeSnippet.id}` : `draft-${draftSessionKey}`}
+            key={session}
             snippet={activeSnippet} 
             onChange={handleSnippetChange}
             onDuplicate={handleDuplicateSnippet}
@@ -594,6 +618,19 @@ function App() {
           />
         )}
       </main>
+      {showBackup && (
+        <BackupDialog
+          snippets={activeSnippet && !activeSnippet.id && (activeSnippet.code || activeSnippet.title)
+            ? [activeSnippet, ...snippets] : snippets}
+          pins={pins}
+          onClose={() => setShowBackup(false)}
+          onAdded={(saved, pinned) => {
+            setSnippets((items) => [saved, ...items]);
+            if (pinned && saved.id) togglePin(saved.id);
+            setActiveSnippet((current) => current ?? saved);
+          }}
+        />
+      )}
       <CommandPalette
         isOpen={isPaletteOpen}
         snippets={snippets}
