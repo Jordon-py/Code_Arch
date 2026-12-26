@@ -7,17 +7,21 @@ import { additions, backupParts, downloadArchive, readBackup, type BackupItem } 
 
 interface Props {
   snippets: Snippet[];
+  earlierDrafts: Snippet[];
   pins: Set<number>;
   onClose: () => void;
   onAdded: (snippet: Snippet, pinned: boolean) => void;
 }
 
-export function BackupDialog({ snippets, pins, onClose, onAdded }: Props) {
+export function BackupDialog({ snippets, earlierDrafts, pins, onClose, onAdded }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [items, setItems] = useState<BackupItem[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
+  // Use the same validation and ID-free copy flow as a file restore.
+  const [draftParts] = useState(() => backupParts(earlierDrafts.filter(item =>
+    item.title.trim() || item.code.trim()), new Set()));
   const stop = useRef(false);
   const parts = useMemo(() => items ? [] : backupParts(snippets, pins), [items, snippets, pins]);
   const pending = useMemo(() => additions(items ?? [], snippets), [items, snippets]);
@@ -73,6 +77,13 @@ export function BackupDialog({ snippets, pins, onClose, onAdded }: Props) {
         <button type="button" aria-label="Close backup" disabled={busy} onClick={onClose}><X size={18} /></button>
       </header>
       <p>Keep a private copy of your code, notes, tags and pins. The JSON file is unencrypted and excludes your browser access key.</p>
+      {draftParts.length > 0 && <>
+        <p>Earlier drafts are on this device. Review them before adding copies to this archive.</p>
+        {draftParts.map((draft, index) =>
+          <button key={index} disabled={busy} onClick={() => void review(new File([draft], 'drafts.json'))}>
+            Review earlier drafts{draftParts.length > 1 ? ' · Part ' + (index + 1) : ''}
+          </button>)}
+      </>}
       {parts.length > 1 && <p>Download each part and restore the files individually.</p>}
       {parts.map((part, index) => (
         <button key={index} className="backup-download" disabled={busy}

@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 
 const client = 'http://127.0.0.1:4194';
 const api = 'http://127.0.0.1:8194';
+const expectedApi = process.env.QA_API_URL ?? 'https://code-arch-api.vercel.app';
 const localApi = spawn(process.env.PYTHON || 'python', ['-c', `
 from sqlalchemy.pool import StaticPool
 from sqlmodel import create_engine, SQLModel
@@ -61,10 +62,12 @@ try {
   await add({ title: 'Long example', language: 'python', tags: 'api, numeric', code: long });
   const item = await add({ title: 'Hourly requests', language: 'python', tags: 'api, logs', code: demo });
   let requests = 0;
+  const origins = new Set();
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === client) return route.continue();
     if (!url.pathname.startsWith('/snippets/')) return route.abort();
+    origins.add(url.origin);
     requests++;
     const response = await route.fetch({ url: api + url.pathname + url.search, headers });
     await route.fulfill({ response });
@@ -161,8 +164,27 @@ try {
   assert.equal(await code.inputValue(), demo);
   await button('Version history').click();
   await button('Start history').waitFor();
+  await button('Close history').click();
+  assert.deepEqual([...origins], [expectedApi], 'The built UI must target the intended archive service');
+  // Reusing an ID from the previous API must never overwrite the current cloud record.
+  const oldDraft = { ...item, title: 'Earlier draft', code: 'print(42)' };
+  await page.evaluate(snippet => localStorage.setItem('code-archive.unsaved-snippets.v1',
+    JSON.stringify([{ snippet, savedAt: Date.now() }])), oldDraft);
+  await page.reload();
+  await code.waitFor();
+  assert.equal(await label('Snippet Title').inputValue(), 'Changed elsewhere');
+  await button('Archive backup').click();
+  await button('Review earlier drafts').click();
+  await page.getByText('Earlier draft · python').waitFor();
+  await button('Add 1 to archive').click();
+  await page.getByText(/1 restored/).waitFor();
+  await button('Review earlier drafts').click();
+  await page.getByText(/1 duplicate skipped/).waitFor();
+  const saved = await (await fetch(api + '/snippets/', {headers})).json();
+  assert.equal(saved.find(row => row.id === item.id).title, 'Changed elsewhere');
+  assert.equal(saved.filter(row => row.title === 'Earlier draft' && row.id !== item.id).length, 1);
   assert.deepEqual(errors, []);
-  console.log('Passed opt-in history, preview, in-place restore, copy, concurrency, clear, exact line search and live map navigation.');
+  console.log('Passed history, concurrency, exact line search, code map, deployed API origin and isolated draft recovery.');
 } finally {
   await browser?.close();
   localApi.kill();

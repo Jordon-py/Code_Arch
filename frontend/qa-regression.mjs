@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 
 const appUrl = 'http://127.0.0.1:5173';
 const apiUrl = 'http://127.0.0.1:8000';
+const recoveryKey = 'code-archive.unsaved-snippets.v1:' + apiUrl;
 const screenshotDir = process.env.QA_SCREENSHOT_DIR;
 const app = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5173', '--strictPort'], {
   cwd: process.cwd(),
@@ -185,7 +186,7 @@ async function main() {
 
     // A recent edit remains locally recoverable when the page reloads immediately.
     await page.getByLabel('Code Editor').fill('function recoverMe() { return true; }');
-    await page.waitForFunction(() => localStorage.getItem('code-archive.unsaved-snippets.v1') !== null);
+    await page.waitForFunction(key => localStorage.getItem(key) !== null, recoveryKey);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByLabel('Code Editor').waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'aurora');
@@ -305,11 +306,11 @@ async function main() {
     await search.press('Escape');
 
     // Removed IDs cannot leave ghost pins, and a recovered draft wins over last opened.
-    await page.evaluate(({ key, draft }) => {
+    await page.evaluate(({ key, recoveryKey, draft }) => {
       localStorage.setItem(key, JSON.stringify({ last: 23, pins: [999, 'bad'] }));
-      localStorage.setItem('code-archive.unsaved-snippets.v1',
+      localStorage.setItem(recoveryKey,
         JSON.stringify([{ snippet: draft, savedAt: Date.now() }]));
-    }, { key: navKey, draft: { ...snippets[1], title: 'Recovered average' } });
+    }, { key: navKey, recoveryKey, draft: { ...snippets[1], title: 'Recovered average' } });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await title.waitFor();
     assert.equal(await title.inputValue(), 'Recovered average');
@@ -330,7 +331,7 @@ async function main() {
 
     // Empty and failed archive states provide an explicit next action and retry path.
     snippets = [];
-    await page.evaluate(() => localStorage.removeItem('code-archive.unsaved-snippets.v1'));
+    await page.evaluate(key => localStorage.removeItem(key), recoveryKey);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Create your first snippet' }).waitFor();
     failReads = true;
@@ -344,7 +345,7 @@ async function main() {
     await page.locator('.brand').click();
     await delay(900);
     assert.equal(snippets.length, 0);
-    await page.evaluate(() => localStorage.removeItem('code-archive.unsaved-snippets.v1'));
+    await page.evaluate(key => localStorage.removeItem(key), recoveryKey);
 
     // Core design tokens use LCH; the mobile canvas stays within the viewport.
     snippets = [{
